@@ -1,0 +1,94 @@
+﻿<Window x:Class="nadirgen.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:nadirgen"
+        mc:Ignorable="d"
+        Title="nadirgen" Height="446" Width="800" Loaded="WindowLoaded" Closed="WindowClosed" Icon="pack://application:,,,/nadirgen;component/icons/app.png" WindowStartupLocation="Manual" Cursor="Arrow" SizeToContent="Manual" ResizeMode="CanMinimize" KeyDown="OnKeyDown">
+    <DockPanel LastChildFill="true">
+        <Menu Name="Menu" DockPanel.Dock="Top">
+            <MenuItem Header="File">
+                <MenuItem Header="Import" Click="ImportClick" />
+                <MenuItem Header="Export" Click="ExportClick" />
+                <MenuItem Header="Exit" Click="ExitClick" />
+            </MenuItem>
+            <MenuItem Header="Edit">
+                <MenuItem Header="Refresh" Click="RefreshClick" />
+                <Separator />
+                <MenuItem Header="Toggle Xor (V)" Click="ToggleXorClick" />
+                <Separator />
+                <MenuItem Header="Rotate None" Tag="0" Click="RotateClick" />
+                <MenuItem Header="Rotate 90" Tag="90" Click="RotateClick" />
+                <MenuItem Header="Rotate 180" Tag="180" Click="RotateClick" />
+                <MenuItem Header="Rotate 270" Tag="270" Click="RotateClick" />
+                <Separator />
+                <MenuItem Header="Flip None" Tag="0" Click="FlipClick" />
+                <MenuItem Header="Flip Horizontal" Tag="1" Click="FlipClick" />
+                <MenuItem Header="Flip Vertical" Tag="2" Click="FlipClick" />
+            </MenuItem>
+            <MenuItem Header="Image">
+                <MenuItem Header="Tags Left" Tag="0" Click="TagsClick" />
+                <MenuItem Header="Tags Right" Tag="1" Click="TagsClick" />
+                <Separator />
+                <MenuItem Header="Confirm Left" Tag="0" Click="ConfirmClick" />
+                <MenuItem Header="Confirm Right" Tag="1" Click="ConfirmClick" />
+                <Separator />
+                <MenuItem Header="Delete Left" Tag="0" Click="DeleteClick" />
+                <MenuItem Header="Delete Right" Tag="1" Click="DeleteClick" />
+            </MenuItem>
+        </Menu>
+        <StatusBar DockPanel.Dock="Bottom">
+            <StatusBarItem>
+                <TextBlock Name="Status" />
+            </StatusBarItem>
+        </StatusBar>
+        <Grid Name="Grid" ShowGridLines="True">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel Name="TagsLeft" Grid.Column="0" Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Center" Height="24" ClipToBounds="True" />
+            <StackPanel Name="TagsRight" Grid.Column="1" Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Center" Height="24" ClipToBounds="True" />
+            <Grid Grid.Column="0" Grid.Row="1">
+                <Image Name="BoxLeft" Stretch="Uniform" />
+            </Grid>
+            <Grid Grid.Column="1" Grid.Row="1">
+                <Image Name="BoxRight" Stretch="Uniform" />
+            </Grid>
+            <TextBlock Name="LabelLeft" FontFamily="Bahnschrift, Segoe UI" FontStretch="SemiCondensed" Grid.Column="0" Grid.Row="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" TextAlignment="Center" FontWeight="SemiBold">
+                name size<LineBreak/>date
+            </TextBlock>
+            <TextBlock Name="LabelRight" FontFamily="Bahnschrift, Segoe UI" FontStretch="SemiCondensed" Grid.Column="1" Grid.Row="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" TextAlignment="Center" FontWeight="SemiBold">
+                name size<LineBreak/>date
+            </TextBlock>
+        </Grid>
+    </DockPanel>
+    <Window.Resources>
+        <Style TargetType="ToolTip">
+            <Setter Property="TextBlock.TextAlignment" Value="Left"/>
+        </Style>
+        <Style TargetType="TextBlock">
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.5" />
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Foreground" Value="Green" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="MenuItem">
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.5" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+</Window>
