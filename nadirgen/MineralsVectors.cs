@@ -103,7 +103,11 @@ public sealed partial class Minerals : IDisposable
                 return string.Empty;
             }
 
-            var candidates = _hashToIndex.Where(pair => pair.Value != slotX && !_unreadable.Contains(pair.Key)).ToArray();
+            // an image marked for deletion may be shown on the left only
+            var recycled = GetRecycledHashes();
+            var candidates = _hashToIndex
+                .Where(pair => pair.Value != slotX && !_unreadable.Contains(pair.Key) && !recycled.Contains(pair.Key))
+                .ToArray();
             if (candidates.Length == 0) {
                 return string.Empty;
             }
@@ -213,6 +217,7 @@ public sealed partial class Minerals : IDisposable
             var lastview = Helper.TimeIntervalToString(DateTime.Now.Subtract(imgX.LastView));
             sb.Append($"[{lastview} ago] ");
             progress?.Report(sb.ToString());
+            TakeTurn(hashX, DateTime.Now);
             break;
         }
         while (true);
@@ -248,7 +253,10 @@ public sealed partial class Minerals : IDisposable
     {
         progress?.Report($"Deleting{AppConsts.CharEllipsis}");
         var hashX = _imgPanels[0]!.Value.Hash;
-        TouchPanels(DateTime.Now);
+        var now = DateTime.Now;
+        // marking the left image is a view of it too
+        MarkShown(GetImg(hashX), now);
+        TouchPanels(now);
         DeleteImg(hashX);
     }
 

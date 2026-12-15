@@ -23,7 +23,11 @@ public sealed partial class Minerals(
     private const string AttributeCounter = "counter";
     private const string AttributeTags = "tags";
     private const string AttributeRecycled = "recycled";
-    private const int MaxRecycled = 3;
+    private const int MaxRecycled = 1;
+    // of every ten shows one is for a marked image and one, half a period apart, is for a new one
+    private const int QueuePeriod = 10;
+    private const int RecycledTurn = 0;
+    private const int NewTurn = 5;
     private const int MaxFailuresInRow = 20;
     private const string BadExtension = "bin";
 
@@ -44,6 +48,9 @@ public sealed partial class Minerals(
     private readonly string _bad_path = bad_path;
     // images that cannot be read are not offered again until the restart
     private readonly HashSet<string> _unreadable = [];
+    // the image chosen by GetX and the tag it was chosen for, no tag for a marked or new image
+    private (string Hash, string? Code) _turn = (string.Empty, string.Empty);
+    private int _shows;
     private readonly byte[] _key = key;
     private readonly Lock _textureLock = new();
     private AppTexture? _texture;

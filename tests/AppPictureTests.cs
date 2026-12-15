@@ -2,8 +2,8 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
 using System.Text;
+using ImageMagick;
 using nadirgen;
-using Sdcb.SimdCodecs.Abstractions;
 
 namespace tests;
 
@@ -25,7 +25,7 @@ public class AppPictureTests
 
     private static byte[] SampleBytes(string folder, string file) => File.ReadAllBytes(Sample(folder, file));
 
-    private static void AssertPicture(AppPicture picture, ImageFormat format, int width, int height)
+    private static void AssertPicture(AppPicture picture, MagickFormat format, int width, int height)
     {
         Assert.AreEqual(format, picture.Format);
         Assert.AreEqual(width, picture.Width);
@@ -39,54 +39,63 @@ public class AppPictureTests
         Assert.ThrowsExactly<InvalidDataException>(() => AppPicture.Load(data).Dispose());
 
     [TestMethod]
-    [DataRow("comix1.jpg", ImageFormat.Jpeg, 1280, 1772)]
-    [DataRow("jpeg_baseline.jpg", ImageFormat.Jpeg, 227, 149)]
-    [DataRow("jpeg_hopper.jpg", ImageFormat.Jpeg, 128, 128)]
-    [DataRow("jpeg_grayscale.jpg", ImageFormat.Jpeg, 128, 128)]
-    [DataRow("jpeg_cmyk.jpg", ImageFormat.Jpeg, 100, 100)]
-    [DataRow("jpeg_16bit_qtables.jpg", ImageFormat.Jpeg, 128, 128)]
-    [DataRow("jpeg_icc_big.jpg", ImageFormat.Jpeg, 425, 250)]
-    [DataRow("jpeg_exif_gps.jpg", ImageFormat.Jpeg, 8, 8)]
-    [DataRow("jpeg_exif_orientation6.jpg", ImageFormat.Jpeg, 128, 128)]
+    [DataRow("comix1.jpg", MagickFormat.Jpeg, 1280, 1772)]
+    [DataRow("jpeg_baseline.jpg", MagickFormat.Jpeg, 227, 149)]
+    [DataRow("jpeg_hopper.jpg", MagickFormat.Jpeg, 128, 128)]
+    [DataRow("jpeg_grayscale.jpg", MagickFormat.Jpeg, 128, 128)]
+    [DataRow("jpeg_cmyk.jpg", MagickFormat.Jpeg, 100, 100)]
+    [DataRow("jpeg_16bit_qtables.jpg", MagickFormat.Jpeg, 128, 128)]
+    [DataRow("jpeg_icc_big.jpg", MagickFormat.Jpeg, 425, 250)]
+    [DataRow("jpeg_exif_gps.jpg", MagickFormat.Jpeg, 8, 8)]
+    [DataRow("jpeg_exif_orientation6.jpg", MagickFormat.Jpeg, 128, 128)]
+    [DataRow("jpeg_12bit.jpg", MagickFormat.Jpeg, 149, 227)]
+    [DataRow("jpeg_arithmetic.jpg", MagickFormat.Jpeg, 227, 149)]
 
-    [DataRow("png_gray_1bit.png", ImageFormat.Png, 32, 32)]
-    [DataRow("png_gray_16bit.png", ImageFormat.Png, 32, 32)]
-    [DataRow("png_gray_alpha_16bit.png", ImageFormat.Png, 32, 32)]
-    [DataRow("png_rgb_8bit.png", ImageFormat.Png, 32, 32)]
-    [DataRow("png_rgb_8bit_interlaced.png", ImageFormat.Png, 32, 32)]
-    [DataRow("png_rgb_16bit.png", ImageFormat.Png, 32, 32)]
-    [DataRow("png_rgba_8bit.png", ImageFormat.Png, 32, 32)]
-    [DataRow("png_rgba_16bit.png", ImageFormat.Png, 32, 32)]
-    [DataRow("png_palette_8bit.png", ImageFormat.Png, 32, 32)]
-    [DataRow("png_palette_trns.png", ImageFormat.Png, 32, 32)]
-    [DataRow("png_photo_gray.png", ImageFormat.Png, 227, 149)]
-    [DataRow("png_icc_profile.png", ImageFormat.Png, 57, 57)]
-    [DataRow("png_animated_apng.png", ImageFormat.Png, 128, 64)]
+    [DataRow("png_gray_1bit.png", MagickFormat.Png, 32, 32)]
+    [DataRow("png_gray_16bit.png", MagickFormat.Png, 32, 32)]
+    [DataRow("png_gray_alpha_16bit.png", MagickFormat.Png, 32, 32)]
+    [DataRow("png_rgb_8bit.png", MagickFormat.Png, 32, 32)]
+    [DataRow("png_rgb_8bit_interlaced.png", MagickFormat.Png, 32, 32)]
+    [DataRow("png_rgb_16bit.png", MagickFormat.Png, 32, 32)]
+    [DataRow("png_rgba_8bit.png", MagickFormat.Png, 32, 32)]
+    [DataRow("png_rgba_16bit.png", MagickFormat.Png, 32, 32)]
+    [DataRow("png_palette_8bit.png", MagickFormat.Png, 32, 32)]
+    [DataRow("png_palette_trns.png", MagickFormat.Png, 32, 32)]
+    [DataRow("png_photo_gray.png", MagickFormat.Png, 227, 149)]
+    [DataRow("png_icc_profile.png", MagickFormat.Png, 57, 57)]
+    [DataRow("png_animated_apng.png", MagickFormat.Png, 128, 64)]
 
-    [DataRow("gif_photo.gif", ImageFormat.Gif, 128, 128)]
-    [DataRow("gif_transparent.gif", ImageFormat.Gif, 200, 150)]
-    [DataRow("gif_animated.gif", ImageFormat.Gif, 245, 245)]
-    [DataRow("gif_animated_chi.gif", ImageFormat.Gif, 320, 240)]
-    [DataRow("gif_animated_dispose_bg.gif", ImageFormat.Gif, 38, 32)]
+    [DataRow("gif_photo.gif", MagickFormat.Gif, 128, 128)]
+    [DataRow("gif_transparent.gif", MagickFormat.Gif, 200, 150)]
+    [DataRow("gif_animated.gif", MagickFormat.Gif, 245, 245)]
+    [DataRow("gif_animated_chi.gif", MagickFormat.Gif, 320, 240)]
+    [DataRow("gif_animated_dispose_bg.gif", MagickFormat.Gif, 38, 32)]
 
-    [DataRow("webp_lossy_photo.webp", ImageFormat.Webp, 550, 368)]
-    [DataRow("webp_lossy_odd_31x13.webp", ImageFormat.Webp, 31, 13)]
-    [DataRow("webp_lossy_alpha.webp", ImageFormat.Webp, 400, 301)]
-    [DataRow("webp_lossy_alpha_filtered.webp", ImageFormat.Webp, 128, 128)]
-    [DataRow("webp_lossless_alpha.webp", ImageFormat.Webp, 400, 301)]
-    [DataRow("webp_lossless_vector.webp", ImageFormat.Webp, 128, 128)]
-    [DataRow("webp_lossless_color_transform.webp", ImageFormat.Webp, 512, 512)]
-    [DataRow("webp_near_lossless.webp", ImageFormat.Webp, 256, 256)]
-    [DataRow("webp_animated.webp", ImageFormat.Webp, 245, 245)]
-    [DataRow("webp_exif_orientation6.webp", ImageFormat.Webp, 128, 128)]
+    [DataRow("webp_lossy_photo.webp", MagickFormat.WebP, 550, 368)]
+    [DataRow("webp_lossy_odd_31x13.webp", MagickFormat.WebP, 31, 13)]
+    [DataRow("webp_lossy_alpha.webp", MagickFormat.WebP, 400, 301)]
+    [DataRow("webp_lossy_alpha_filtered.webp", MagickFormat.WebP, 128, 128)]
+    [DataRow("webp_lossless_alpha.webp", MagickFormat.WebP, 400, 301)]
+    [DataRow("webp_lossless_vector.webp", MagickFormat.WebP, 128, 128)]
+    [DataRow("webp_lossless_color_transform.webp", MagickFormat.WebP, 512, 512)]
+    [DataRow("webp_near_lossless.webp", MagickFormat.WebP, 256, 256)]
+    [DataRow("webp_animated.webp", MagickFormat.WebP, 245, 245)]
+    [DataRow("webp_exif_orientation6.webp", MagickFormat.WebP, 128, 128)]
 
-    [DataRow("heic.heic", ImageFormat.Heif, 4032, 3024)]
-    [DataRow("heic_example.heic", ImageFormat.Heif, 1280, 854)]
-    [DataRow("heic_odd_451x461.heic", ImageFormat.Heif, 451, 461)]
-    [DataRow("heic_clap_cropped.heic", ImageFormat.Heif, 64, 64)]
-    [DataRow("heic_rgb_8bit.heif", ImageFormat.Heif, 128, 128)]
-    [DataRow("heic_rgba_8bit.heif", ImageFormat.Heif, 128, 128)]
-    public void Load_Formats(string file, ImageFormat format, int width, int height)
+    [DataRow("heic.heic", MagickFormat.Heic, 4032, 3024)]
+    [DataRow("heic_example.heic", MagickFormat.Heic, 1280, 854)]
+    [DataRow("heic_odd_451x461.heic", MagickFormat.Heic, 451, 461)]
+    [DataRow("heic_clap_cropped.heic", MagickFormat.Heic, 64, 64)]
+    [DataRow("heic_rgb_8bit.heif", MagickFormat.Heic, 128, 128)]
+    [DataRow("heic_rgba_8bit.heif", MagickFormat.Heic, 128, 128)]
+    [DataRow("heic_chroma444.heif", MagickFormat.Heic, 29, 100)]
+    [DataRow("heic_gray_8bit.heif", MagickFormat.Heic, 128, 128)]
+    [DataRow("heic_exif_xmp_iptc.heic", MagickFormat.Heic, 64, 64)]
+    [DataRow("heic_multi_image.heif", MagickFormat.Heic, 64, 64)]
+    [DataRow("heic_rgb_10bit.heif", MagickFormat.Heic, 128, 128)]
+    [DataRow("heic_rgb_12bit.heif", MagickFormat.Heic, 128, 128)]
+    [DataRow("heic_rgba_10bit_29x100.heif", MagickFormat.Heic, 29, 100)]
+    public void Load_Formats(string file, MagickFormat format, int width, int height)
     {
         var data = SampleBytes("formats", file);
         using var picture = AppPicture.Load(data);
@@ -161,7 +170,6 @@ public class AppPictureTests
     [DataRow("png_photo_gray.png", 12)] // the whole IEND chunk
     [DataRow("png_animated_apng.png", 12)]
     [DataRow("gif_photo.gif", 1)] // the trailer byte
-    [DataRow("gif_photo.gif", 12)]
     [DataRow("gif_transparent.gif", 2)]
     [DataRow("gif_animated.gif", 100_000)] // the first frame is intact, others are lost
     public void Load_Truncated(string file, int cut)
@@ -189,6 +197,14 @@ public class AppPictureTests
         }
     }
 
+    // ImageMagick gives no partial picture for a cut frame
+    [TestMethod]
+    public void Load_GifFramePartlyLost()
+    {
+        var data = SampleBytes("formats", "gif_photo.gif");
+        AssertRejected(data[..^12]);
+    }
+
     [TestMethod]
     public void Load_Bytes_PngPartlyLost()
     {
@@ -207,23 +223,8 @@ public class AppPictureTests
     }
 
     [TestMethod]
-    [DataRow("jpeg_12bit.jpg")]
-    [DataRow("jpeg_arithmetic.jpg")]
-    [DataRow("heic_chroma444.heif")]
-    [DataRow("heic_gray_8bit.heif")]
-    [DataRow("heic_exif_xmp_iptc.heic")]
-    [DataRow("heic_multi_image.heif")]
-    [DataRow("heic_rgb_10bit.heif")]
-    [DataRow("heic_rgb_12bit.heif")]
-    [DataRow("heic_rgba_10bit_29x100.heif")]
-    public void Load_Unsupported(string file)
-    {
-        var data = SampleBytes("formats", file);
-        Assert.ThrowsExactly<InvalidDataException>(() => AppPicture.Load(data).Dispose());
-    }
-
-    [TestMethod]
     [DataRow("corrupt_header_webp.webp")]
+    [DataRow("corrupt_body_webp.webp")]
     [DataRow("empty.gif")]
     [DataRow("truncated_header.gif")]
     [DataRow("huge_tag_exif.jpg")]
@@ -254,9 +255,8 @@ public class AppPictureTests
     }
 
     [TestMethod]
-    [DataRow("corrupt_body_webp.webp", ImageFormat.Webp, 640, 480)]
-    [DataRow("infinite_loop_exif.jpg", ImageFormat.Jpeg, 8, 8)]
-    public void Load_Tolerated(string file, ImageFormat format, int width, int height)
+    [DataRow("infinite_loop_exif.jpg", MagickFormat.Jpeg, 8, 8)]
+    public void Load_Tolerated(string file, MagickFormat format, int width, int height)
     {
         var data = SampleBytes("metadata", file);
         using var picture = AppPicture.Load(data);
@@ -268,7 +268,7 @@ public class AppPictureTests
     {
         var data = SampleBytes("metadata", "IMG_2927.HEIC");
         using var picture = AppPicture.Load(data);
-        AssertPicture(picture, ImageFormat.Heif, 3024, 4032);
+        AssertPicture(picture, MagickFormat.Heic, 3024, 4032);
     }
 
     [TestMethod]
@@ -286,7 +286,7 @@ public class AppPictureTests
     {
         // red, green / blue, orange
         using var picture = AppPicture.Load(Png(2, 2, [255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 128, 0]));
-        AssertPicture(picture, ImageFormat.Png, 2, 2);
+        AssertPicture(picture, MagickFormat.Png, 2, 2);
         CollectionAssert.AreEqual(new byte[] { 0, 0, 255, 0, 255, 0 }, picture.Row(0).ToArray());
         CollectionAssert.AreEqual(new byte[] { 255, 0, 0, 0, 128, 255 }, picture.Row(1).ToArray());
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => picture.Row(2).Length);
@@ -300,6 +300,40 @@ public class AppPictureTests
         using var fromBytes = AppPicture.Load(SampleBytes("formats", file));
         using var fromFile = AppPicture.Load(Sample("formats", file));
         CollectionAssert.AreEqual(fromBytes.Pixels.ToArray(), fromFile.Pixels.ToArray());
+    }
+
+    [TestMethod]
+    public void Load_Bytes_GeneratedAvif()
+    {
+        using var source = new MagickImage(MagickColors.Red, 16, 8);
+        var data = source.ToByteArray(MagickFormat.Avif);
+        using var picture = AppPicture.Load(data);
+        AssertPicture(picture, MagickFormat.Avif, 16, 8);
+        Assert.AreEqual("avif", picture.Extension);
+    }
+
+    [TestMethod]
+    [DataRow(MagickFormat.Jp2, "jp2")]
+    [DataRow(MagickFormat.Jxl, "jxl")]
+    [DataRow(MagickFormat.Ico, "ico")]
+    [DataRow(MagickFormat.Tga, "tga")]
+    [DataRow(MagickFormat.Qoi, "qoi")]
+    [DataRow(MagickFormat.Ppm, "ppm")]
+    [DataRow(MagickFormat.Psd, "psd")]
+    [DataRow(MagickFormat.Dds, "dds")]
+    [DataRow(MagickFormat.Exr, "exr")]
+    [DataRow(MagickFormat.Pcx, "pcx")]
+    public void Load_Bytes_OtherFormats(MagickFormat format, string extension)
+    {
+        using var source = new MagickImage(MagickColors.Red, 16, 8);
+        var data = source.ToByteArray(format);
+        // a TGA is recognized by its footer only
+        if (format == MagickFormat.Tga) data = [.. data, .. new byte[8], .. "TRUEVISION-XFILE.\0"u8];
+        using var picture = AppPicture.Load(data);
+        Assert.AreEqual(16, picture.Width);
+        Assert.AreEqual(8, picture.Height);
+        Assert.AreEqual(extension, picture.Extension);
+        Assert.AreEqual(extension, AppPicture.GetExtension(data));
     }
 
     [TestMethod]
@@ -326,6 +360,10 @@ public class AppPictureTests
     [DataRow("just a text file, not an image")]
     [DataRow("<!DOCTYPE html><html><body>404 Not Found</body></html>")]
     [DataRow("<svg xmlns=\"http://www.w3.org/2000/svg\"/>")]
+    [DataRow("push graphic-context\nviewbox 0 0 8 8\nfill red\nrectangle 0,0 7,7\npop graphic-context")]
+    [DataRow("<?xml version=\"1.0\"?><image><read filename=\"logo:\"/></image>")]
+    [DataRow("<?xml version=\"1.0\"?><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"8\" height=\"8\"><rect width=\"8\" height=\"8\"/></svg>")]
+    [DataRow("%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 8 8\nshowpage")]
     [DataRow("%PDF-1.7\n1 0 obj\n<< >>\nendobj\n%%EOF")]
     [DataRow("PK\u0003\u0004 zip archive")]
     public void Load_Bytes_NotAnImage(string content) => AssertRejected(Encoding.UTF8.GetBytes(content));
@@ -367,7 +405,7 @@ public class AppPictureTests
             File.WriteAllBytes(path, Png(1, 1, [1, 2, 3]));
             Assert.IsTrue(AppPicture.TryLoad(path, out var picture));
             using (picture) {
-                AssertPicture(picture, ImageFormat.Png, 1, 1);
+                AssertPicture(picture, MagickFormat.Png, 1, 1);
             }
         }
         finally {

@@ -2,10 +2,8 @@ using System.Buffers.Binary;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Windows.Media.Imaging;
-using Sdcb.SimdCodecs;
-using Sdcb.SimdCodecs.Abstractions;
-using Sdcb.SimdCodecs.Heif;
-using Sdcb.SimdCodecs.Jpeg;
+using ImageMagick;
+using ImageMagick.Configuration;
 
 namespace nadirgen;
 
@@ -17,49 +15,70 @@ public sealed class AppPicture : IDisposable
     private const int DifferenceThreshold = 50;
     private const float DimFactor = 0.2f;
 
-    private readonly PixelBuffer buffer;
+    // raster pictures only: scripts and documents can make ImageMagick read other files
+    private const string Policy = """
+        <policymap>
+          <policy domain="delegate" rights="none" pattern="*"/>
+          <policy domain="coder" rights="none" pattern="{SVG,SVGZ,MSVG,MVG,MSL,PDF,PS,PS2,PS3,EPS,EPT,XPS,AI,TEXT,TXT,URL,HTTP,HTTPS,LABEL,CAPTION,PANGO,EPHEMERAL,WMF,WMZ,EMF}"/>
+          <policy domain="path" rights="none" pattern="@*"/>
+        </policymap>
+        """;
 
-    static AppPicture() => ImageCodecs.Register(HeifImageDecoder.Registration);
+    private readonly byte[] pixels;
 
-    private AppPicture(PixelBuffer buffer, ImageFormat format, bool isTruncated)
+    static AppPicture()
     {
-        this.buffer = buffer;
+        var files = ConfigurationFiles.Default;
+        files.Policy.Data = Policy;
+        MagickNET.Initialize(files, Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "nadirgen-magick")).FullName);
+    }
+
+    private AppPicture(byte[] pixels, int width, int height, MagickFormat format, bool isTruncated)
+    {
+        this.pixels = pixels;
+        Width = width;
+        Height = height;
         Format = format;
         IsTruncated = isTruncated;
     }
 
-    public ImageFormat Format { get; }
+    public MagickFormat Format { get; }
     public bool IsTruncated { get; }
-    public int Width => buffer.Width;
-    public int Height => buffer.Height;
-    public int Stride => buffer.Stride;
-    public ReadOnlySpan<byte> Pixels => buffer.Pixels;
+    public int Width { get; }
+    public int Height { get; }
+    public int Stride => Width * 3;
+    public ReadOnlySpan<byte> Pixels => pixels;
     public ReadOnlySpan<byte> Row(int y) => Pixels.Slice(y * Stride, Stride);
 
-    internal Span<byte> WritablePixels => buffer.WritablePixels;
+    internal Span<byte> WritablePixels => pixels;
 
     internal static AppPicture Create(int width, int height) =>
-        new(PixelBuffer.Create(width, height, PixelFormat.Bgr24, null), ImageFormat.Unknown, isTruncated: false);
-
-    public AppPicture Orient(RotateMode rotateMode, FlipMode flipMode) =>
-        new(PixelTransform.Orient(buffer, ToOrientation(rotateMode, flipMode), null), Format, IsTruncated);
+        new(new byte[width * height * 3], width, height, MagickFormat.Unknown, isTruncated: false);
 
     // the flip is applied first, then the clockwise rotation
-    private static ImageOrientation ToOrientation(RotateMode rotateMode, FlipMode flipMode) => (flipMode, rotateMode) switch {
-        (FlipMode.None, RotateMode.None) => ImageOrientation.Normal,
-        (FlipMode.None, RotateMode.Rotate90) => ImageOrientation.Rotate90,
-        (FlipMode.None, RotateMode.Rotate180) => ImageOrientation.Rotate180,
-        (FlipMode.None, RotateMode.Rotate270) => ImageOrientation.Rotate270,
-        (FlipMode.Horizontal, RotateMode.None) => ImageOrientation.FlipHorizontal,
-        (FlipMode.Horizontal, RotateMode.Rotate90) => ImageOrientation.Transverse,
-        (FlipMode.Horizontal, RotateMode.Rotate180) => ImageOrientation.FlipVertical,
-        (FlipMode.Horizontal, RotateMode.Rotate270) => ImageOrientation.Transpose,
-        (FlipMode.Vertical, RotateMode.None) => ImageOrientation.FlipVertical,
-        (FlipMode.Vertical, RotateMode.Rotate90) => ImageOrientation.Transpose,
-        (FlipMode.Vertical, RotateMode.Rotate180) => ImageOrientation.FlipHorizontal,
-        (FlipMode.Vertical, RotateMode.Rotate270) => ImageOrientation.Transverse,
-        _ => throw new ArgumentOutOfRangeException(nameof(rotateMode))
-    };
+    public AppPicture Orient(RotateMode rotateMode, FlipMode flipMode)
+    {
+        bool swapped = rotateMode is RotateMode.Rotate90 or RotateMode.Rotate270;
+        int width = swapped ? Height : Width;
+        int height = swapped ? Width : Height;
+        var result = new byte[pixels.Length];
+        Parallel.For(0, Height, y => {
+            int fy = flipMode == FlipMode.Vertical ? Height - 1 - y : y;
+            for (int x = 0; x < Width; x++) {
+                int fx = flipMode == FlipMode.Horizontal ? Width - 1 - x : x;
+                var (tx, ty) = rotateMode switch {
+                    RotateMode.None => (fx, fy),
+                    RotateMode.Rotate90 => (Height - 1 - fy, fx),
+                    RotateMode.Rotate180 => (Width - 1 - fx, Height - 1 - fy),
+                    RotateMode.Rotate270 => (fy, Width - 1 - fx),
+                    _ => throw new ArgumentOutOfRangeException(nameof(rotateMode))
+                };
+                pixels.AsSpan((y * Width + x) * 3, 3).CopyTo(result.AsSpan((ty * width + tx) * 3));
+            }
+        });
+
+        return new AppPicture(result, width, height, Format, IsTruncated);
+    }
 
     public static AppPicture Load(string path) => Load(File.ReadAllBytes(path).AsSpan());
 
@@ -103,30 +122,47 @@ public sealed class AppPicture : IDisposable
 
     public string Extension => GetExtension(Format);
 
-    public static string GetExtension(ReadOnlySpan<byte> data) => GetExtension(ImageCodecs.DetectFormat(data));
+    public static string GetExtension(ReadOnlySpan<byte> data)
+    {
+        try {
+            return GetExtension(DetectFormat(data));
+        }
+        catch (MagickException) {
+            return GetExtension(MagickFormat.Unknown);
+        }
+    }
 
-    public static string GetExtension(ImageFormat format) => format switch {
-        ImageFormat.Png => "png",
-        ImageFormat.Jpeg => "jpg",
-        ImageFormat.Webp => "webp",
-        ImageFormat.Gif => "gif",
-        ImageFormat.Bmp => "bmp",
-        ImageFormat.Tiff => "tiff",
-        ImageFormat.Heif => "heic",
-        ImageFormat.Avif => "avif",
-        ImageFormat.Jpeg2000 => "jp2",
-        ImageFormat.JpegXl => "jxl",
-        ImageFormat.JpegXr => "jxr",
-        ImageFormat.Jbig2 => "jb2",
-        ImageFormat.Ico => "ico",
-        ImageFormat.Cur => "cur",
-        ImageFormat.Qoi => "qoi",
-        ImageFormat.Pnm => "pnm",
-        ImageFormat.Pfm => "pfm",
-        ImageFormat.Psd => "psd",
-        ImageFormat.OpenExr => "exr",
-        _ => "xxx"
+    public static string GetExtension(MagickFormat format) => format switch {
+        MagickFormat.Unknown => "xxx",
+        MagickFormat.Jpeg => "jpg",
+        MagickFormat.Gif87 => "gif",
+        MagickFormat.Bmp2 or MagickFormat.Bmp3 => "bmp",
+        MagickFormat.Tiff64 => "tiff",
+        _ => format.ToString().ToLowerInvariant()
     };
+
+    // ImageMagick does not recognize these by content; Unknown leaves the detection to it
+    private static MagickFormat Hint(ReadOnlySpan<byte> data)
+    {
+        if (data.EndsWith("TRUEVISION-XFILE.\0"u8)) return MagickFormat.Tga;
+
+        // an icon or a cursor has a count of images, an uncompressed TGA of the same beginning has zeros there
+        if (data.Length < 6 || BinaryPrimitives.ReadUInt16LittleEndian(data[4..]) == 0) return MagickFormat.Unknown;
+        if (data.StartsWith((ReadOnlySpan<byte>)[0, 0, 1, 0])) return MagickFormat.Ico;
+        if (data.StartsWith((ReadOnlySpan<byte>)[0, 0, 2, 0])) return MagickFormat.Cur;
+        return MagickFormat.Unknown;
+    }
+
+    private static MagickReadSettings ReadSettings(ReadOnlySpan<byte> data) =>
+        new() { Format = Hint(data), FrameIndex = 0, FrameCount = 1 };
+
+    // by the content only, the name of a file is never looked at
+    private static MagickFormat DetectFormat(ReadOnlySpan<byte> data)
+    {
+        using var info = new MagickImage();
+        info.Ping(data, ReadSettings(data));
+        return info.Format;
+    }
 
     public BitmapSource ToImageSource()
     {
@@ -139,27 +175,55 @@ public sealed class AppPicture : IDisposable
     public static AppPicture Load(ReadOnlySpan<byte> data)
     {
         try {
-            if (ImageCodecs.TryReadInfo(data, out var info) && (long)info.Width * info.Height > MaxPixels)
+            var settings = ReadSettings(data);
+
+            using var info = new MagickImage();
+            info.Ping(data, settings);
+            if ((long)info.Width * info.Height > MaxPixels)
                 throw new InvalidDataException($"Image {info.Width}x{info.Height} is too large");
 
-            var format = ImageCodecs.DetectFormat(data);
+            var format = info.Format;
             bool isTruncated = !HasEnd(data, format);
 
-            var buffer = ImageCodecs.Decode(isTruncated ? Repair(data, format) : data, PixelFormat.Bgr24, new DecodeOptions { ApplyOrientation = true });
-            return new AppPicture(buffer, format, isTruncated);
+            using var image = new MagickImage(isTruncated ? Repair(data, format) : data, settings);
+            if (format is MagickFormat.Gif or MagickFormat.Gif87) {
+                ExpandToCanvas(image);
+                image.ColorAlpha(MagickColors.Black); // transparent pixels have an arbitrary palette color
+            }
+            image.AutoOrient();
+
+            // RGB and gray samples are taken as they are: a conversion would apply the gamma of the file
+            if (image.ColorSpace is not (ColorSpace.sRGB or ColorSpace.RGB or ColorSpace.Gray or ColorSpace.LinearGray))
+                image.ColorSpace = ColorSpace.sRGB;
+            image.HasAlpha = false;
+
+            using var source = image.GetPixels();
+            var pixels = source.ToByteArray("BGR") ?? throw new InvalidDataException("Image has no pixels");
+            return new AppPicture(pixels, (int)image.Width, (int)image.Height, format, isTruncated);
         }
         catch (Exception e) when (e is not (InvalidDataException or OutOfMemoryException)) {
             throw new InvalidDataException(e.Message, e);
         }
     }
 
-    public void Dispose() => buffer.Dispose();
+    public void Dispose() { }
 
-    private static bool HasEnd(ReadOnlySpan<byte> data, ImageFormat format) => format switch {
-        ImageFormat.Jpeg => HasJpegEnd(data),
-        ImageFormat.Png => HasPngEnd(data),
-        ImageFormat.Gif => HasGifEnd(data),
-        ImageFormat.Webp => HasWebpEnd(data),
+    // the first frame of a GIF may cover only a part of the logical screen
+    private static void ExpandToCanvas(MagickImage image)
+    {
+        var page = image.Page;
+        if (page.Width == 0 || page.Height == 0 || (page.Width == image.Width && page.Height == image.Height)) return;
+
+        image.ResetPage();
+        image.BackgroundColor = MagickColors.Black;
+        image.Extent(new MagickGeometry(-page.X, -page.Y, page.Width, page.Height));
+    }
+
+    private static bool HasEnd(ReadOnlySpan<byte> data, MagickFormat format) => format switch {
+        MagickFormat.Jpeg => HasJpegEnd(data),
+        MagickFormat.Png or MagickFormat.APng => HasPngEnd(data),
+        MagickFormat.Gif or MagickFormat.Gif87 => HasGifEnd(data),
+        MagickFormat.WebP => HasWebpEnd(data),
         _ => true
     };
 
@@ -186,12 +250,12 @@ public sealed class AppPicture : IDisposable
         return false;
     }
 
-    private static ReadOnlySpan<byte> Repair(ReadOnlySpan<byte> data, ImageFormat format)
+    private static ReadOnlySpan<byte> Repair(ReadOnlySpan<byte> data, MagickFormat format)
     {
         // without the marker the decoder silently returns a solid color for some progressive files
-        if (format == ImageFormat.Jpeg) return (byte[])[.. data, 0xFF, 0xD9];
+        if (format == MagickFormat.Jpeg) return (byte[])[.. data, 0xFF, 0xD9];
 
-        if (format == ImageFormat.Png) {
+        if (format is MagickFormat.Png or MagickFormat.APng) {
             ReadOnlySpan<byte> iend = [0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82];
 
             // only the last chunk is restored: all others are whole and what is left is a beginning of IEND
@@ -286,7 +350,10 @@ public sealed class AppPicture : IDisposable
             }
         });
 
-        return JpegEncoder.Encode(rgb, size, size, 3, new JpegEncodeOptions { Quality = quality });
+        using var image = new MagickImage();
+        image.ReadPixels(rgb, new PixelReadSettings((uint)size, (uint)size, StorageType.Char, PixelMapping.RGB));
+        image.Quality = (uint)quality;
+        return image.ToByteArray(MagickFormat.Jpeg);
     }
 
     // pixels that differ from x are white, the rest is x dimmed; the result has the size of y

@@ -110,26 +110,35 @@ public class MineralsTests
             minerals.SetTags(minerals.GetImg(hash), tags);
         }
 
+        // no image is new, so no show goes to the queue of new images
+        foreach (var hash in minerals.GetAllHashes()) {
+            var img = minerals.GetImg(hash);
+            minerals.MarkShown(img, img.LastView);
+        }
+
         var shown = new List<Img>();
         var clock = DateTime.Now;
         for (int i = 0; i < 10; i++) {
             clock = clock.AddMinutes(1);
-            var img = minerals.MarkShown(minerals.GetImg(minerals.GetX()), clock);
+            var hash = minerals.GetX();
+            minerals.TakeTurn(hash, clock);
+            var img = minerals.MarkShown(minerals.GetImg(hash), clock);
             shown.Add(img);
             Console.WriteLine($"shown {img.Hash} tags \"{img.Tags}\"");
         }
 
-        for (int i = 1; i < shown.Count; i++) {
-            if (shown[i - 1].Tags.Length > 0 && shown[i].Tags.Length > 0) {
-                Assert.IsFalse(Codes(shown[i - 1].Tags).Overlaps(Codes(shown[i].Tags)), $"shows {i - 1} and {i} share a tag");
-            }
+        for (int i = 0; i < shown.Count; i++) {
+            Assert.AreEqual(i % 2 == 1, shown[i].Tags.Length > 0, $"show {i} breaks the alternation");
         }
 
-        Assert.HasCount(10, shown.Select(img => img.Hash).Distinct());
-        Assert.AreEqual(2, shown.Take(5).Count(img => img.Tags.Length > 0));
-        Assert.AreEqual(3, shown.Count(img => img.Tags.Length > 0));
-        Assert.AreEqual(shown[0], minerals.GetImg(shown[0].Hash));
-        Assert.AreEqual((0, 10), minerals.CountUnviewed());
+        // the tags take turns in the order of their lastview: Ba, Br, H, Ba, Br
+        string[] turns = ["Ba", "Br", "H", "Ba", "Br"];
+        for (int i = 0; i < turns.Length; i++) {
+            Assert.Contains(turns[i], Codes(shown[i * 2 + 1].Tags));
+        }
+
+        Assert.HasCount(8, shown.Select(img => img.Hash).Distinct());
+        Assert.AreEqual((0, 2), minerals.CountUnviewed());
 
         // Tag thumbnails
         var generated = new SyncProgress();
@@ -211,10 +220,8 @@ public class MineralsTests
         Assert.IsTrue(File.Exists(victimPng));
 
         Assert.AreEqual(0, minerals.GetImg(victim).Recycled);
-        for (int i = 1; i <= 3; i++) {
-            Assert.IsFalse(minerals.DeleteImg(victim));
-            Assert.AreEqual(i, minerals.GetImg(victim).Recycled);
-        }
+        Assert.IsFalse(minerals.DeleteImg(victim));
+        Assert.AreEqual(1, minerals.GetImg(victim).Recycled);
 
         Assert.IsTrue(minerals.ContainsImg(victim));
         Assert.IsTrue(File.Exists(victimPng));
@@ -222,9 +229,7 @@ public class MineralsTests
 
         minerals.ConfirmImg(victim);
         Assert.AreEqual(0, minerals.GetImg(victim).Recycled);
-        for (int i = 0; i < 3; i++) {
-            Assert.IsFalse(minerals.DeleteImg(victim));
-        }
+        Assert.IsFalse(minerals.DeleteImg(victim));
 
         Assert.IsTrue(minerals.ContainsImg(victim));
         Assert.IsTrue(minerals.DeleteImg(victim));
