@@ -29,6 +29,8 @@ public sealed class SdxlGenerator : IDisposable
     private readonly double[] _alphasCumprod = new double[TrainSteps];
     private readonly Lock _gate = new();
 
+    public bool Fits(string prompt) => _tokenizer.Fits(prompt);
+
     public SdxlGenerator(string baseDir, string? unetPath = null, string? vaeEncoderPath = null, string? tinyVaeDir = null,
         int deviceId = 0)
     {

@@ -234,22 +234,24 @@ public sealed partial class Minerals : IDisposable
             var newestTagged = tagLastView.Where(pair => pair.Key.Length > 0).Select(pair => pair.Value).DefaultIfEmpty().Max();
             var untaggedTurn = tagLastView.GetValueOrDefault(string.Empty) <= newestTagged;
 
-            string? FindUntagged()
+            string? FindUntagged(long? limit)
             {
                 using var oldest = new SqliteCommand(
-                    $"SELECT {AttributeHash} FROM {TableImages} WHERE {AttributeTags} = '' AND {AttributeRecycled} = 0 AND {notSkipped} ORDER BY {AttributeLastView}, {AttributeHash} LIMIT 1",
+                    $"SELECT {AttributeHash} FROM {TableImages} WHERE {AttributeTags} = '' AND {AttributeRecycled} = 0 AND {notSkipped} AND {AttributeCounter} <= @limit ORDER BY {AttributeLastView}, {AttributeHash} LIMIT 1",
                     _sqlConnection);
                 oldest.Parameters.AddWithValue("@skip", skip);
+                oldest.Parameters.AddWithValue("@limit", limit ?? long.MaxValue);
                 return oldest.ExecuteScalar() as string;
             }
 
-            (string Code, string Hash)? FindTagged()
+            (string Code, string Hash)? FindTagged(long? limit)
             {
                 var oldestOfTag = new Dictionary<string, string>();
                 using var select = new SqliteCommand(
-                    $"SELECT {AttributeHash}, {AttributeTags} FROM {TableImages} WHERE {AttributeTags} <> '' AND {AttributeRecycled} = 0 AND {notSkipped} ORDER BY {AttributeLastView}, {AttributeHash}",
+                    $"SELECT {AttributeHash}, {AttributeTags} FROM {TableImages} WHERE {AttributeTags} <> '' AND {AttributeRecycled} = 0 AND {notSkipped} AND {AttributeCounter} <= @limit ORDER BY {AttributeLastView}, {AttributeHash}",
                     _sqlConnection);
                 select.Parameters.AddWithValue("@skip", skip);
+                select.Parameters.AddWithValue("@limit", limit ?? long.MaxValue);
                 using var rows = select.ExecuteReader();
                 while (rows.Read()) {
                     foreach (var code in SplitTags(rows.GetString(1))) {
@@ -287,16 +289,27 @@ public sealed partial class Minerals : IDisposable
                 return due;
             }
 
-            var untagged = untaggedTurn ? FindUntagged() : null;
-            if (untagged is null && FindTagged() is { } tagged) {
-                _turn = (tagged.Hash, tagged.Code);
-                return tagged.Hash;
+            string? Pick(long? limit)
+            {
+                var untagged = untaggedTurn ? FindUntagged(limit) : null;
+                if (untagged is null && FindTagged(limit) is { } tagged) {
+                    _turn = (tagged.Hash, tagged.Code);
+                    return tagged.Hash;
+                }
+
+                untagged ??= FindUntagged(limit);
+                if (untagged is not null) {
+                    _turn = (untagged, string.Empty);
+                }
+
+                return untagged;
             }
 
-            untagged ??= FindUntagged();
-            if (untagged is not null) {
-                _turn = (untagged, string.Empty);
-                return untagged;
+            // a tag whose images are all above the limit gives up its turn; the limit is lifted if nothing else is left
+            var shownLimit = GetShownLimit();
+            var picked = Pick(shownLimit) ?? (shownLimit is null ? null : Pick(null));
+            if (picked is not null) {
+                return picked;
             }
 
             // nothing but marked images is left
@@ -304,6 +317,16 @@ public sealed partial class Minerals : IDisposable
             _turn = (last, null);
             return last;
         }
+    }
+
+    // the median of the counters of the viewed images, not marked ones, scaled; null while nothing is viewed
+    private long? GetShownLimit()
+    {
+        const string viewed = $"{AttributeCounter} >= 1 AND {AttributeRecycled} = 0";
+        using var command = new SqliteCommand(
+            $"SELECT {AttributeCounter} FROM {TableImages} WHERE {viewed} ORDER BY {AttributeCounter} LIMIT 1 OFFSET (SELECT COUNT(*) FROM {TableImages} WHERE {viewed}) / 2",
+            _sqlConnection);
+        return command.ExecuteScalar() is long median ? median * ShownLimitFactor + ShownLimitOffset : null;
     }
 
     public void UpdateTagsLastView(string tags, DateTime lastView)

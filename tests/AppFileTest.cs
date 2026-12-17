@@ -81,6 +81,18 @@ public class AppFileTest
     }
 
     [TestMethod]
+    public void Write_PutsFingerprintIntoTitleOnly()
+    {
+        using var stream = new MemoryStream();
+        AppFile.Write(stream, Cover(), RandomBytes(1000), "ruby + jade", Created, "0123abcd");
+
+        var title = Chunks(stream.ToArray()).First(c => c.Type == "iTXt").Data;
+        Assert.AreEqual("Title\0\0\0\0\0ruby + jade [0123abcd]", Encoding.UTF8.GetString(title));
+        stream.Position = 0;
+        Assert.AreEqual("ruby + jade", AppFile.Read(stream).Mineral);
+    }
+
+    [TestMethod]
     [DataRow(700_000, 1)]
     [DataRow(1_700_000, 2)]
     [DataRow(2_700_000, 3)]

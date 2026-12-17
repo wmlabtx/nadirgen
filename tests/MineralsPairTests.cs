@@ -162,6 +162,55 @@ public class MineralsPairTests
     }
 
     [TestMethod]
+    public void Find_RareTagCannotRunAwayWithItsCounter()
+    {
+        using var workspace = TestWorkspace.CopyOfTestData();
+        if (workspace.ImageCount < 6) {
+            Assert.Inconclusive("tests/database has fewer than 6 images, run MineralsTests first");
+        }
+
+        using var minerals = workspace.CreateMinerals();
+        minerals.Load(null);
+        var hashes = minerals.GetAllHashes().Order().ToArray();
+        foreach (var hash in hashes) {
+            minerals.ConfirmImg(hash);
+            minerals.SetTags(minerals.GetImg(hash), string.Empty);
+        }
+
+        // the same formula as in GetShownLimit
+        long Limit()
+        {
+            var counters = hashes.Select(hash => minerals.GetImg(hash).Counter).Where(counter => counter >= 1).Order().ToArray();
+            return counters[counters.Length / 2] * 4 + 1;
+        }
+
+        List<string> Show(int count)
+        {
+            var shown = new List<string>();
+            for (var i = 0; i < count; i++) {
+                minerals.Find(null, null);
+                shown.Add(minerals.GetPanel(0)!.Value.Hash);
+                minerals.Confirm(0, DateTime.Now);
+                Thread.Sleep(20);
+            }
+
+            return shown;
+        }
+
+        var rare = hashes.OrderBy(hash => minerals.GetImg(hash).Counter).First();
+        minerals.SetTags(minerals.GetImg(rare), "Ba");
+        Assert.IsLessThanOrEqualTo(Limit(), minerals.GetImg(rare).Counter);
+        Assert.Contains(rare, Show(4), "the rare image is shown while its counter is within the limit");
+
+        // far above the limit: the tag gives up its turns
+        while (minerals.GetImg(rare).Counter <= Limit() + 8) {
+            minerals.MarkShown(minerals.GetImg(rare), DateTime.Now);
+        }
+
+        Assert.DoesNotContain(rare, Show(4));
+    }
+
+    [TestMethod]
     public void GetX_ShowsNewImageInTheFifthShowOfTen()
     {
         using var workspace = TestWorkspace.CopyOfTestData();

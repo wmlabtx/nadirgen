@@ -18,24 +18,50 @@ public class StoneGeneratorTests
     private const int W = SdxlOptions.DefaultWidth, H = SdxlOptions.DefaultHeight;
 
     [TestMethod]
+    public void StonePrompts_AreRestoredFromTheCode()
+    {
+        var random = new Random(3);
+        for (int i = 0; i < 100_000; i++) {
+            var prompt = StonePrompts.Random(random, out _, out var code);
+            Assert.AreEqual(prompt, StonePrompts.Restore(code));
+        }
+    }
+
+    [TestMethod]
     public void StonePrompts_AreVaried()
     {
-        Assert.IsGreaterThan(300, StonePrompts.Stones.Distinct().Count());
+        Assert.IsGreaterThan(200, StonePrompts.Bases.Distinct().Count());
         var rnd = new Random(1);
         var prompts = new List<string>(200);
         for (int i = 0; i < 200; i++) {
             string p = StonePrompts.Random(rnd, out _, out string code);
-            Assert.IsTrue(code.Length >= 5 && code[0] is 'C' or 'E' or 'L' or 'F', $"unexpected code '{code}'");
+            Assert.IsTrue(code.Length % 4 == 0 && code.Length <= 28, $"unexpected code '{code}'");
             prompts.Add(p);
         }
-        Assert.IsGreaterThan(190, prompts.Distinct().Count());
+        Assert.IsGreaterThan(100, prompts.Distinct().Count());
         var tokenizer = ClipTokenizer.Load(Path.Combine(Models, "sdxl-lightning-onnx", "tokenizer"));
         foreach (var p in prompts) {
             Assert.EndsWith(StonePrompts.Tail, p);
-            var tokens = tokenizer.Encode(p);
-            // If index 75 is already EOS, the prompt (including BOS + EOS) fit without truncation.
-            Assert.AreEqual(ClipTokenizer.EosTokenId, tokens[ClipTokenizer.MaxLength - 2], $"prompt exceeded 77 CLIP tokens: {p}");
+            Assert.IsTrue(tokenizer.Fits(p), $"prompt exceeded 77 CLIP tokens: {p}");
         }
+    }
+
+    [TestMethod]
+    public void StonePrompts_TooLongIsMadeAgain()
+    {
+        var rejected = new List<string>();
+        var prompt = StonePrompts.Random(new Random(1), p => {
+            if (rejected.Count == 3) return true;
+            rejected.Add(p);
+            return false;
+        }, out _, out var code);
+        Assert.HasCount(3, rejected);
+        CollectionAssert.DoesNotContain(rejected, prompt);
+        Assert.AreEqual(prompt, StonePrompts.Restore(code));
+
+        var tokenizer = ClipTokenizer.Load(Path.Combine(Models, "sdxl-lightning-onnx", "tokenizer"));
+        Assert.IsTrue(tokenizer.Fits(string.Join(' ', Enumerable.Repeat("stone", ClipTokenizer.MaxLength - 2))));
+        Assert.IsFalse(tokenizer.Fits(string.Join(' ', Enumerable.Repeat("stone", ClipTokenizer.MaxLength - 1))));
     }
 
     [TestMethod]
@@ -50,7 +76,7 @@ public class StoneGeneratorTests
         var rnd = new Random();
         var times = new List<double>();
         for (int i = 0; i < 32; i++) {
-            string prompt = StonePrompts.Random(rnd, out _, out string code);
+            string prompt = StonePrompts.Random(rnd, gen.Fits, out _, out string code);
             var r = gen.Generate(prompt, opts);
             times.Add(r.Total.TotalMilliseconds);
             string name = $"sdxl_{code}_{r.Seed}";

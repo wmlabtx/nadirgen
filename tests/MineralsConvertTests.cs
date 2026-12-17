@@ -30,7 +30,6 @@ public class MineralsConvertTests
 
         var png = AppFile.GetFileName(hash, workspace.MineralsPath, AppConsts.PngExtension);
         var mex = AppFile.GetFileName(hash, workspace.MineralsPath, AppConsts.MexExtension);
-        var converted = AppFile.GetFileName(hash, workspace.MineralsPath, AppConsts.ConvertedExtension);
         File.WriteAllBytes(mex, AppCrypto.Encrypt(data, hash));
         File.Delete(png);
         minerals.SetVector(minerals.GetImg(hash), new float[AppConsts.VectorSize]);
@@ -40,7 +39,6 @@ public class MineralsConvertTests
         Assert.StartsWith($"converting {hash}", messages.Items[0]);
         Assert.IsTrue(File.Exists(png));
         Assert.IsFalse(File.Exists(mex));
-        Assert.IsTrue(File.Exists(converted));
         Assert.AreSequenceEqual(data, AppFile.ReadData(hash, workspace.MineralsPath, key)!);
 
         Assert.IsTrue(AppPicture.TryLoad(data, out var picture));

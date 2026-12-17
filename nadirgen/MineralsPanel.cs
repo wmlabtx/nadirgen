@@ -99,7 +99,7 @@ public sealed partial class Minerals : IDisposable
                 }
             }
 
-            File.Move(mexFile, AppFile.GetFileName(img.Hash, _minerals_path, AppConsts.ConvertedExtension), overwrite: true);
+            File.Delete(mexFile);
         }
         catch (Exception exception) {
             progress?.Report($"{img.Hash} is not converted: {exception.Message}");

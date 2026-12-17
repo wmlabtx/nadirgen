@@ -40,18 +40,25 @@ public sealed class AppTexture : IDisposable
         _generator.Generate("stone", opts);
     }
 
-    public (byte[] Png, string Description) Generate(
+    public (byte[] Png, string Mineral, string Fingerprint) Generate(
         SdxlOptions? options = null,
         Random? random = null,
         CancellationToken ct = default)
     {
         random ??= Random.Shared;
         var opts = options ?? DefaultOptions;
-        var prompt = StonePrompts.Random(random, out _);
+        var prompt = StonePrompts.Random(random, _generator.Fits, out var mineral, out var fingerprint);
         var result = _generator.Generate(prompt, opts, ct);
         var rotation = PaletteRemap.RandomRotation(random);
         var png = PngEncoder.EncodeRgb(PaletteRemap.Apply(result.Rgb, rotation), result.Width, result.Height);
-        return (png, prompt);
+        return (png, mineral, fingerprint);
+    }
+
+    // the same prompt and seed give the same picture: no random prompt and no hue rotation
+    public byte[] Generate(string prompt, int seed, CancellationToken ct = default)
+    {
+        var result = _generator.Generate(prompt, DefaultOptions with { Seed = seed }, ct);
+        return PngEncoder.EncodeRgb(result.Rgb, result.Width, result.Height);
     }
 
     public void Dispose() => _generator.Dispose();

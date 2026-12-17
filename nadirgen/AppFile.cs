@@ -40,7 +40,7 @@ public static partial class AppFile
         if (File.Exists(path)) return path; // the name is the hash of the content
 
         var random = Random.Shared;
-        var prompt = StonePrompts.Random(random, out var mineral);
+        var prompt = StonePrompts.Random(random, generator.Fits, out var mineral, out var fingerprint);
         var image = generator.Generate(prompt);
         var rgb = PaletteRemap.Apply(image.Rgb, PaletteRemap.RandomRotation(random));
         var cover = PngEncoder.EncodeRgb(rgb, image.Width, image.Height);
@@ -49,7 +49,7 @@ public static partial class AppFile
         var temp = path + ".tmp";
         try {
             using (var stream = File.Create(temp)) {
-                Write(stream, cover, container, mineral, DateTime.UtcNow);
+                Write(stream, cover, container, mineral, DateTime.UtcNow, fingerprint);
             }
 
             File.Move(temp, path, overwrite: true);
@@ -61,7 +61,8 @@ public static partial class AppFile
         return path;
     }
 
-    public static void Write(Stream output, ReadOnlySpan<byte> cover, ReadOnlySpan<byte> container, string mineral, DateTime created)
+    public static void Write(Stream output, ReadOnlySpan<byte> cover, ReadOnlySpan<byte> container, string mineral, DateTime created,
+        string? fingerprint = null)
     {
         if (cover.Length < HeaderChunkEnd + End.Length || !cover.StartsWith(Signature)
             || !cover[12..16].SequenceEqual("IHDR"u8) || !cover.EndsWith(End))
@@ -69,7 +70,7 @@ public static partial class AppFile
 
         var utc = created.ToUniversalTime();
         output.Write(cover[..HeaderChunkEnd]);
-        WriteText(output, "Title", mineral);
+        WriteText(output, "Title", fingerprint is null ? mineral : $"{mineral} [{fingerprint}]");
         WriteText(output, "Creation Time", utc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture));
         WriteText(output, "Software", "nadirgen");
         WriteModificationTime(output, utc);
@@ -285,7 +286,7 @@ public static partial class AppFile
             throw new ArgumentException("Invalid hash", nameof(hash));
         }
 
-        var (cover, mineral) = texture.Generate();
+        var (cover, mineral, fingerprint) = texture.Generate();
         var encrypted = AppCrypto.Encrypt(imagedata, hash, key);
         var file = GetFileName(hash: hash, rootpath: rootpath, extension: AppConsts.PngExtension);
         var temp = file + ".tmp";
@@ -298,7 +299,9 @@ public static partial class AppFile
 
             try {
                 using (var fs = File.Create(temp)) {
-                    Write(fs, cover, encrypted, mineral, DateTime.UtcNow);
+                    Write(fs, cover, encrypted, mineral, DateTime.UtcNow, fingerprint);
+                    // the source may be deleted right after: the data must be on the disk, not in the system cache
+                    fs.Flush(flushToDisk: true);
                 }
 
                 File.Move(temp, file, overwrite: true);

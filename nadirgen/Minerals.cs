@@ -28,6 +28,9 @@ public sealed partial class Minerals(
     private const int QueuePeriod = 10;
     private const int RecycledTurn = 0;
     private const int NewTurn = 5;
+    // the common queues skip images shown more than this many times the median, so a rare tag cannot run away with its counter
+    private const int ShownLimitFactor = 4;
+    private const int ShownLimitOffset = 1;
     private const int MaxFailuresInRow = 20;
     private const string BadExtension = "bin";
 

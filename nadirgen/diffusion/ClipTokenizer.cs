@@ -48,7 +48,11 @@ public sealed partial class ClipTokenizer
 
     public int[] Encode(string text) => Encode(text, EosTokenId);
 
-    public int[] Encode(string text, int padId)
+    // false when Encode would cut the end of the text off
+    public bool Fits(string text) => Tokenize(text).Count < MaxLength;
+
+    // the start token and the words, without a limit
+    private List<int> Tokenize(string text)
     {
         var ids = new List<int>(MaxLength) { BosTokenId };
         text = Whitespace().Replace(text, " ").Trim().ToLowerInvariant();
@@ -60,6 +64,12 @@ public sealed partial class ClipTokenizer
                 if (_vocab.TryGetValue(piece, out var id)) ids.Add(id);
         }
 
+        return ids;
+    }
+
+    public int[] Encode(string text, int padId)
+    {
+        var ids = Tokenize(text);
         if (ids.Count > MaxLength - 1) ids.RemoveRange(MaxLength - 1, ids.Count - (MaxLength - 1));
         ids.Add(EosTokenId);
         while (ids.Count < MaxLength) ids.Add(padId);
