@@ -40,8 +40,7 @@ public static partial class AppFile
         if (File.Exists(path)) return path; // the name is the hash of the content
 
         var random = Random.Shared;
-        var prompt = StonePrompts.Random(random, generator.Fits, out var mineral, out var fingerprint);
-        var image = generator.Generate(prompt);
+        var (image, mineral, fingerprint) = generator.GenerateCover(random);
         var rgb = PaletteRemap.Apply(image.Rgb, PaletteRemap.RandomRotation(random));
         var cover = PngEncoder.EncodeRgb(rgb, image.Width, image.Height);
 

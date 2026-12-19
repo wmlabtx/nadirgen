@@ -141,6 +141,14 @@ public static class StonePrompts
         return prompt;
     }
 
+    // experimental: a volumetric side view which welcomes the depth of field, not used by Random
+    public static string SideView(string material) =>
+        $"side view of a rugged {material} rock outcrop, macro photography, deep 3d relief, shallow depth of field, soft bokeh";
+
+    // experimental: a sharp close-up with volume, not used by Random
+    public static string Relief(string material) =>
+        $"{material} mineral surface filling the frame, sculpted relief, studio side lighting, focus stacked";
+
     // the text which goes to the model
     public static string Single(string material) => Head + material + Tail;
 

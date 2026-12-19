@@ -66,6 +66,35 @@ public class StoneGeneratorTests
 
     [TestMethod]
     [TestCategory("Generation")]
+    public void SavesBokehTextures()
+    {
+        const string material = "malachite";
+        var random = new Random();
+        using var texture = new nadirgen.AppTexture(Models);
+        var dir = Directory.CreateDirectory(Path.Combine(SourceDir(), "images", "boke")).FullName;
+        for (int i = 0; i < 10; i++) {
+            int seed = random.Next();
+            File.WriteAllBytes(Path.Combine(dir, $"{material}_{seed}.png"),
+                texture.Generate(StonePrompts.SideView(material), seed));
+        }
+    }
+
+    [TestMethod]
+    [TestCategory("Generation")]
+    public void SavesReliefTextures()
+    {
+        var random = new Random();
+        using var texture = new nadirgen.AppTexture(Models);
+        var dir = Directory.CreateDirectory(Path.Combine(SourceDir(), "images", "relief")).FullName;
+        foreach (var material in StonePrompts.Bases.OrderBy(_ => random.Next()).Take(32)) {
+            int seed = random.Next();
+            File.WriteAllBytes(Path.Combine(dir, $"{material}_{seed}.png"),
+                texture.Generate(StonePrompts.Relief(material), seed));
+        }
+    }
+
+    [TestMethod]
+    [TestCategory("Generation")]
     public void SavesRandomStoneTextures()
     {
         using var gen = Load();
@@ -76,8 +105,8 @@ public class StoneGeneratorTests
         var rnd = new Random();
         var times = new List<double>();
         for (int i = 0; i < 32; i++) {
-            string prompt = StonePrompts.Random(rnd, gen.Fits, out _, out string code);
-            var r = gen.Generate(prompt, opts);
+            var (r, _, code) = gen.GenerateCover(rnd, opts);
+            var prompt = StonePrompts.Restore(code);
             times.Add(r.Total.TotalMilliseconds);
             string name = $"sdxl_{code}_{r.Seed}";
             float rotation = PaletteRemap.RandomRotation(rnd);

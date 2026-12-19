@@ -31,6 +31,14 @@ public sealed class SdxlGenerator : IDisposable
 
     public bool Fits(string prompt) => _tokenizer.Fits(prompt);
 
+    // a picture which fails the check is thrown away together with its prompt
+    public (GenerationResult Image, string Mineral, string Fingerprint) GenerateCover(Random random,
+        SdxlOptions? options = null, CancellationToken ct = default) =>
+        CoverCheck.FirstAccepted(() => {
+            var prompt = StonePrompts.Random(random, Fits, out var mineral, out var fingerprint);
+            return (Image: Generate(prompt, options, ct), Mineral: mineral, Fingerprint: fingerprint);
+        }, cover => CoverCheck.IsAccepted(cover.Image.Rgb, cover.Image.Width, cover.Image.Height));
+
     public SdxlGenerator(string baseDir, string? unetPath = null, string? vaeEncoderPath = null, string? tinyVaeDir = null,
         int deviceId = 0)
     {
