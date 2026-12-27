@@ -1,29 +1,30 @@
 using Microsoft.Data.Sqlite;
 using nadirgen;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace tests;
 
 [TestClass]
 [DoNotParallelize]
-public class ConvertMexTests
+public class ComputeVectorsTests
 {
-    // one generator on one video card
+    // one model on one video card
     private const int Threads = 1;
     private const int MaxFailures = 100;
 
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
-    public void Convert_MexToPng()
+    public void Compute_EmptyVectors()
     {
         // it rewrites the production data, so a run of all tests must not start it
         if (!Debugger.IsAttached) {
-            Assert.Inconclusive("Debug the test to convert the production data");
+            Assert.Inconclusive("Debug the test to compute the vectors of the production data");
         }
 
         var databasePath = AppSettings.Current.DatabaseFile;
-        var logPath = Path.Combine(Path.GetDirectoryName(databasePath)!, "convert-mex.log");
+        var logPath = Path.Combine(Path.GetDirectoryName(databasePath)!, "compute-vectors.log");
         var mineralsPath = AppSettings.Current.MineralsPath;
         var key = File.ReadAllBytes(AppSettings.Current.KeyFile);
         Assert.IsTrue(File.Exists(databasePath), $"No database {databasePath}");
@@ -38,38 +39,43 @@ public class ConvertMexTests
             TestContext.DisplayMessage(MessageLevel.Informational, line);
         }
 
-        var hashes = new List<string>();
-        using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder {
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder {
             DataSource = databasePath,
-            Mode = SqliteOpenMode.ReadOnly,
+            Mode = SqliteOpenMode.ReadWrite,
             Pooling = false
-        }.ToString())) {
-            connection.Open();
-            using var select = new SqliteCommand("SELECT hash FROM minerals ORDER BY hash", connection);
+        }.ToString());
+        connection.Open();
+
+        const int VectorBytes = AppConsts.VectorSize * sizeof(float);
+        using (var select = new SqliteCommand($"SELECT COUNT(*) FROM minerals WHERE LENGTH(vector) <> {VectorBytes}", connection)) {
+            Assert.AreEqual(0L, (long)select.ExecuteScalar()!, $"Vectors must have {VectorBytes} bytes, rebuild the table first");
+        }
+
+        Report("searching empty vectors");
+        var queue = new List<string>();
+        using (var select = new SqliteCommand($"SELECT hash FROM minerals WHERE vector = zeroblob({VectorBytes}) ORDER BY hash", connection)) {
             using var reader = select.ExecuteReader();
             while (reader.Read()) {
-                hashes.Add(reader.GetString(0));
+                queue.Add(reader.GetString(0));
             }
         }
 
-        Report("searching .mex files");
-        var queue = hashes.Where(hash => File.Exists(AppFile.GetFileName(hash, mineralsPath, AppConsts.MexExtension))).ToList();
-        Report($"{queue.Count} of {hashes.Count} to convert");
+        Report($"{queue.Count} vectors to compute");
         if (queue.Count == 0) {
             return;
         }
 
-        Report("loading texture model");
-        using var texture = new AppTexture(AppSettings.Current.ModelsPath);
+        Report("loading vector model");
+        using var siglip = new AppSiglip(AppSettings.Current.ModelsPath);
 
         var sync = new Lock();
         var watch = Stopwatch.StartNew();
         var processed = 0;
         var failed = 0;
         Parallel.ForEach(queue, new ParallelOptions { MaxDegreeOfParallelism = Threads }, (hash, loop) => {
-            string result;
+            var result = "ok";
             try {
-                result = ConvertOne(hash, mineralsPath, key, texture);
+                ComputeOne(hash, mineralsPath, key, siglip, connection);
             }
             catch (Exception exception) {
                 result = $"FAILED: {exception.Message}";
@@ -89,38 +95,33 @@ public class ConvertMexTests
             }
         });
 
-        Report($"done: converted {processed - failed}, failed {failed}");
+        Report($"done: computed {processed - failed}, failed {failed}");
         Assert.AreEqual(0, failed, $"See {logPath}");
     }
 
-    // the png is written and read back before the .mex is deleted, as in Minerals.SetLeftPanel
-    private static string ConvertOne(string hash, string mineralsPath, byte[] key, AppTexture texture)
+    private static void ComputeOne(string hash, string mineralsPath, byte[] key, AppSiglip siglip, SqliteConnection connection)
     {
-        var mex = AppFile.GetFileName(hash, mineralsPath, AppConsts.MexExtension);
-        var png = AppFile.GetFileName(hash, mineralsPath, AppConsts.PngExtension);
+        var data = AppFile.ReadData(hash, mineralsPath, key) ?? throw new InvalidDataException("the file cannot be read");
+        if (!AppPicture.TryLoad(data, out var picture)) {
+            throw new InvalidDataException("the picture is damaged");
+        }
 
-        // ReadData takes the .mex first and checks the hash
-        var data = AppFile.ReadData(hash, mineralsPath, key) ?? throw new InvalidDataException("the .mex cannot be read");
+        float[] vector;
+        using (picture) {
+            vector = siglip.GetVector(picture);
+        }
 
-        // the png may be left by an interrupted conversion
-        var result = "ok";
-        if (!IsValid(png, hash, key)) {
-            AppFile.WriteData(hash, data, mineralsPath, key, texture);
-            if (!IsValid(png, hash, key)) {
-                throw new InvalidDataException("written png does not pass the check");
+        if (!vector.All(float.IsFinite)) {
+            throw new InvalidDataException("the vector is not finite");
+        }
+
+        lock (connection) {
+            using var update = new SqliteCommand("UPDATE minerals SET vector = @vector WHERE hash = @hash", connection);
+            update.Parameters.AddWithValue("@vector", MemoryMarshal.AsBytes(vector.AsSpan()).ToArray());
+            update.Parameters.AddWithValue("@hash", hash);
+            if (update.ExecuteNonQuery() != 1) {
+                throw new InvalidDataException("the record is not found");
             }
         }
-        else {
-            result = "ok (png was there)";
-        }
-
-        File.Delete(mex);
-        return result;
-    }
-
-    private static bool IsValid(string filename, string hash, byte[] key)
-    {
-        var data = AppFile.ReadFile(filename, key);
-        return data is not null && AppHash.GetHash(data) == hash;
     }
 }

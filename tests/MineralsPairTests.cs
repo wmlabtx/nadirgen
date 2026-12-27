@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using nadirgen;
 
 namespace tests;
@@ -25,16 +26,16 @@ public class MineralsPairTests
         int Counter(int i) => minerals.GetImg(hashes[i]).Counter;
         var (left, right) = (Counter(0), Counter(1));
         minerals.DeleteRight(null);
-        Assert.AreEqual((left, right), (Counter(0), Counter(1)));
+        Assert.AreEqual((left + 1, right), (Counter(0), Counter(1)));
         Assert.IsGreaterThanOrEqualTo(start, LastView(0));
         Assert.AreEqual(LastView(0), LastView(1));
-        Assert.AreEqual(1, minerals.GetImg(hashes[1]).Recycled);
+        Assert.AreEqual(hashes[0], minerals.GetImg(hashes[1]).Recycled);
 
         var confirmed = start.AddHours(1);
         minerals.Confirm(1, confirmed);
         Assert.AreEqual(confirmed, LastView(0));
         Assert.AreEqual(confirmed, LastView(1));
-        Assert.AreEqual(0, minerals.GetImg(hashes[1]).Recycled);
+        Assert.AreEqual(string.Empty, minerals.GetImg(hashes[1]).Recycled);
 
         start = DateTime.Now;
         (left, right) = (Counter(0), Counter(1));
@@ -42,38 +43,58 @@ public class MineralsPairTests
         Assert.AreEqual((left + 1, right), (Counter(0), Counter(1)));
         Assert.IsGreaterThanOrEqualTo(start, LastView(1));
         Assert.AreEqual(LastView(0), LastView(1));
+        Assert.AreEqual(hashes[1], minerals.GetImg(hashes[0]).Recycled);
     }
 
     [TestMethod]
-    public void GetX_SharedImagesDoNotHoldATag()
+    public void Find_ShowsMarkedImageWithItsPartner()
     {
         using var workspace = TestWorkspace.CopyOfTestData();
-        if (workspace.ImageCount < 6) {
-            Assert.Inconclusive("tests/database has fewer than 6 images, run MineralsTests first");
+        if (workspace.ImageCount < 4) {
+            Assert.Inconclusive("tests/database has fewer than 4 images, run MineralsTests first");
         }
 
         using var minerals = workspace.CreateMinerals();
         minerals.Load(null);
         var hashes = minerals.GetAllHashes().Order().ToArray();
-        // every image with Ba has H too, and Ba wins a tie
-        for (var i = 0; i < hashes.Length; i++) {
-            minerals.ConfirmImg(hashes[i]);
-            minerals.SetTags(minerals.GetImg(hashes[i]), i == 0 ? "BaH" : i == 1 ? "H" : string.Empty);
-            var img = minerals.GetImg(hashes[i]);
-            minerals.MarkShown(img, img.LastView);
+        foreach (var hash in hashes) {
+            minerals.ConfirmImg(hash);
         }
 
-        var clock = DateTime.Now;
-        var shown = new List<string>();
-        for (var i = 0; i < 8; i++) {
-            clock = clock.AddMinutes(1);
-            var hash = minerals.GetX();
-            minerals.TakeTurn(hash, clock);
-            shown.Add(minerals.MarkShown(minerals.GetImg(hash), clock).Hash);
+        (string, string) Show(string hash)
+        {
+            minerals.Find(hash, null);
+            return (minerals.GetPanel(0)!.Value.Hash, minerals.GetPanel(1)!.Value.Hash);
         }
 
-        Assert.AreEqual(4, shown.Count(hash => hash == hashes[0] || hash == hashes[1]));
-        Assert.Contains(hashes[1], shown);
+        // the farthest image, which would not be shown as a neighbour
+        var marked = hashes[0];
+        var partner = hashes.Skip(1).MaxBy(hash => AppSiglip.Distance(minerals.GetVector(marked), minerals.GetVector(hash)))!;
+        minerals.DeleteImg(marked, partner);
+        Assert.AreEqual((marked, partner), Show(marked));
+
+        // the counter does not change the partner, a mark of the partner does not hide it
+        minerals.MarkShown(minerals.GetImg(marked), DateTime.Now);
+        minerals.DeleteImg(partner, marked);
+        Assert.AreEqual((marked, partner), Show(marked));
+        Assert.AreEqual((partner, marked), Show(partner));
+
+        // an unreadable partner is replaced for this show, but the mark stays
+        var png = AppFile.GetFileName(partner, workspace.MineralsPath, AppConsts.PngExtension);
+        var content = File.ReadAllBytes(png);
+        File.WriteAllBytes(png, [1, 2, 3]);
+        var (left, right) = Show(marked);
+        Assert.AreEqual(marked, left);
+        Assert.AreNotEqual(partner, right);
+        Assert.AreEqual(partner, minerals.GetImg(marked).Recycled);
+        File.WriteAllBytes(png, content);
+
+        // one of two marked copies is removed, the other one loses its mark
+        Assert.IsTrue(minerals.DeleteImg(partner, marked));
+        (left, _) = Show(marked);
+        Assert.AreEqual(marked, left);
+        Assert.AreEqual(string.Empty, minerals.GetImg(marked).Recycled);
+        Assert.AreEqual(string.Empty, minerals.GetPanel(0)!.Value.Img.Recycled);
     }
 
     [TestMethod]
@@ -92,17 +113,17 @@ public class MineralsPairTests
         }
 
         var partner = minerals.GetY(hashes[0]);
-        minerals.DeleteImg(partner);
+        minerals.DeleteImg(partner, hashes[0]);
         Assert.AreNotEqual(partner, minerals.GetY(hashes[0]));
         Assert.AreNotEqual(string.Empty, minerals.GetY(partner));
 
         minerals.Find(partner, null);
         Assert.AreEqual(partner, minerals.GetPanel(0)!.Value.Hash);
-        Assert.AreEqual(0, minerals.GetPanel(1)!.Value.Img.Recycled);
+        Assert.AreEqual(hashes[0], minerals.GetPanel(1)!.Value.Hash);
 
         // a second mark would remove the image
         foreach (var hash in hashes.Skip(1).Where(hash => hash != partner)) {
-            minerals.DeleteImg(hash);
+            minerals.DeleteImg(hash, hashes[0]);
         }
 
         // the only image which is not marked
@@ -110,136 +131,133 @@ public class MineralsPairTests
     }
 
     [TestMethod]
-    public void Find_TakesTheTurnWithoutConfirm()
-    {
-        using var workspace = TestWorkspace.CopyOfTestData();
-        if (workspace.ImageCount < 6) {
-            Assert.Inconclusive("tests/database has fewer than 6 images, run MineralsTests first");
-        }
-
-        using var minerals = workspace.CreateMinerals();
-        minerals.Load(null);
-        var hashes = minerals.GetAllHashes().Order().ToArray();
-        for (var i = 0; i < hashes.Length; i++) {
-            minerals.ConfirmImg(hashes[i]);
-            minerals.SetTags(minerals.GetImg(hashes[i]), i == 0 ? "Ba" : i == 1 ? "H" : string.Empty);
-        }
-
-        var shown = new List<string>();
-        for (var i = 0; i < 4; i++) {
-            minerals.Find(null, null);
-            shown.Add(minerals.GetPanel(0)!.Value.Img.Tags);
-            Thread.Sleep(20);
-        }
-
-        Assert.AreEqual(2, shown.Count(tags => tags.Length == 0));
-        Assert.AreEqual(1, shown.Count(tags => tags == "Ba"));
-        Assert.AreEqual(1, shown.Count(tags => tags == "H"));
-    }
-
-    [TestMethod]
-    public void Find_ShowsMarkedImageEveryTenthTime()
+    public void Find_ShowsMarkedImageEveryTenthTimeWhenThereAreThousand()
     {
         using var workspace = TestWorkspace.CopyOfTestData();
         if (workspace.ImageCount < 4) {
             Assert.Inconclusive("tests/database has fewer than 4 images, run MineralsTests first");
         }
 
+        // 998 marked records which are younger than the real images
+        using (var connection = new SqliteConnection($"Data Source={workspace.DatabasePath};Pooling=False")) {
+            connection.Open();
+            using var insert = connection.CreateCommand();
+            insert.CommandText = $"""
+                WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 998)
+                INSERT INTO minerals (hash, lastview, vector, recycled)
+                SELECT printf('fake%012d', i), {DateTime.Now.AddYears(1).Ticks}, zeroblob({AppConsts.VectorSize * sizeof(float)}), 'fakefakefakefake' FROM n
+                """;
+            insert.ExecuteNonQuery();
+        }
+
         using var minerals = workspace.CreateMinerals();
         minerals.Load(null);
-        var hashes = minerals.GetAllHashes().Order().ToArray();
+        var hashes = minerals.GetAllHashes().Where(hash => !hash.StartsWith("fake")).Order().ToArray();
         foreach (var hash in hashes) {
             minerals.ConfirmImg(hash);
         }
 
         var marked = hashes[0];
-        minerals.DeleteImg(marked);
-        for (var i = 1; i <= 20; i++) {
-            minerals.Find(null, null);
-            Assert.AreEqual(i % 10 == 0, minerals.GetPanel(0)!.Value.Hash == marked, $"show {i}");
-            Assert.AreNotEqual(marked, minerals.GetPanel(1)!.Value.Hash);
-        }
-    }
-
-    [TestMethod]
-    public void Find_RareTagCannotRunAwayWithItsCounter()
-    {
-        using var workspace = TestWorkspace.CopyOfTestData();
-        if (workspace.ImageCount < 6) {
-            Assert.Inconclusive("tests/database has fewer than 6 images, run MineralsTests first");
-        }
-
-        using var minerals = workspace.CreateMinerals();
-        minerals.Load(null);
-        var hashes = minerals.GetAllHashes().Order().ToArray();
-        foreach (var hash in hashes) {
-            minerals.ConfirmImg(hash);
-            minerals.SetTags(minerals.GetImg(hash), string.Empty);
-        }
-
-        // the same formula as in GetShownLimit
-        long Limit()
+        minerals.DeleteImg(marked, hashes[2]);
+        void Show(int from, int to, bool enough)
         {
-            var counters = hashes.Select(hash => minerals.GetImg(hash).Counter).Where(counter => counter >= 1).Order().ToArray();
-            return counters[counters.Length / 2] * 4 + 1;
-        }
-
-        List<string> Show(int count)
-        {
-            var shown = new List<string>();
-            for (var i = 0; i < count; i++) {
+            for (var i = from; i <= to; i++) {
                 minerals.Find(null, null);
-                shown.Add(minerals.GetPanel(0)!.Value.Hash);
-                minerals.Confirm(0, DateTime.Now);
-                Thread.Sleep(20);
+                Assert.AreEqual(enough && i % 10 == 0, minerals.GetPanel(0)!.Value.Hash == marked, $"show {i}");
+                Assert.AreNotEqual(marked, minerals.GetPanel(1)!.Value.Hash);
             }
-
-            return shown;
         }
 
-        var rare = hashes.OrderBy(hash => minerals.GetImg(hash).Counter).First();
-        minerals.SetTags(minerals.GetImg(rare), "Ba");
-        Assert.IsLessThanOrEqualTo(Limit(), minerals.GetImg(rare).Counter);
-        Assert.Contains(rare, Show(4), "the rare image is shown while its counter is within the limit");
+        Show(1, 10, enough: false);
 
-        // far above the limit: the tag gives up its turns
-        while (minerals.GetImg(rare).Counter <= Limit() + 8) {
-            minerals.MarkShown(minerals.GetImg(rare), DateTime.Now);
+        // the thousandth one, younger than the first
+        minerals.DeleteImg(hashes[1], hashes[2]);
+        minerals.MarkShown(minerals.GetImg(hashes[1]), DateTime.Now.AddDays(1));
+        Show(11, 20, enough: true);
+    }
+
+    // all real images are marked and give way to the ones of the test
+    private static Minerals LoadOnlyMarked(TestWorkspace workspace)
+    {
+        var minerals = workspace.CreateMinerals();
+        minerals.Load(null);
+        foreach (var hash in minerals.GetAllHashes().ToArray()) {
+            minerals.ConfirmImg(hash);
+            minerals.DeleteImg(hash, "zzzzzzzzzzzzzzzz");
         }
 
-        Assert.DoesNotContain(rare, Show(4));
+        return minerals;
+    }
+
+    // equal axes are equal pictures, different ones have nothing in common
+    private static string Add(Minerals minerals, int number, int axis, int day, int counter = 1)
+    {
+        var hash = $"test{number:000000000000}";
+        var vector = new float[AppConsts.VectorSize];
+        vector[axis] = 1;
+        minerals.AddImg(new Img(hash, new DateTime(2000, 1, 1).AddDays(day), RotateMode.None, FlipMode.None, counter, string.Empty, string.Empty), vector);
+        return hash;
     }
 
     [TestMethod]
-    public void GetX_ShowsNewImageInTheFifthShowOfTen()
+    public void GetX_ShowsEveryImage()
     {
         using var workspace = TestWorkspace.CopyOfTestData();
-        if (workspace.ImageCount < 4) {
-            Assert.Inconclusive("tests/database has fewer than 4 images, run MineralsTests first");
-        }
+        using var minerals = LoadOnlyMarked(workspace);
+        // most images are alike, so they always lose to the others
+        var viewed = Enumerable.Range(0, 30).Select(i => Add(minerals, i, i < 20 ? 0 : i, i)).ToArray();
+        var fresh = Enumerable.Range(30, 2).Select(i => Add(minerals, i, i, i, counter: 0)).ToArray();
 
-        using var minerals = workspace.CreateMinerals();
-        minerals.Load(null);
-        var hashes = minerals.GetAllHashes().Order().ToArray();
-        foreach (var hash in hashes) {
-            minerals.ConfirmImg(hash);
-            minerals.SetTags(minerals.GetImg(hash), string.Empty);
-            minerals.MarkShown(minerals.GetImg(hash), new DateTime(2000, 1, 1));
-        }
-
-        // the new one is the youngest, so the common queue does not come to it first
-        const string fresh = "zzzzzzzzzzzzzzzz";
-        var vector = new float[AppConsts.VectorSize];
-        vector[0] = 1;
-        minerals.AddImg(new Img(fresh, DateTime.Now, RotateMode.None, FlipMode.None, 0, string.Empty, 0), vector);
-
-        for (var i = 1; i <= 20; i++) {
+        var lastViews = viewed.Select((hash, i) => (hash, i)).ToDictionary(pair => pair.hash, pair => pair.i);
+        var shown = new List<string>();
+        var oldest = new HashSet<int>();
+        var clock = DateTime.Now;
+        for (var i = 1; i <= 300; i++) {
             var hash = minerals.GetX();
-            Assert.AreEqual(i % 10 == 5, hash == fresh, $"show {i}");
-            minerals.TakeTurn(hash, DateTime.Now);
-            if (hash != fresh) {
-                minerals.MarkShown(minerals.GetImg(hash), new DateTime(2000, 1, 1).AddMinutes(i));
+            Assert.AreEqual(i is 5 or 15, fresh.Contains(hash) && !shown.Contains(hash), $"show {i}");
+            if (hash == lastViews.MinBy(pair => pair.Value).Key) {
+                oldest.Add(i);
             }
+
+            minerals.TakeTurn(hash, hash);
+            minerals.MarkShown(minerals.GetImg(hash), clock.AddSeconds(i));
+            lastViews[hash] = 1000 + i;
+            shown.Add(hash);
         }
+
+        Assert.IsTrue(viewed.All(shown.Contains));
+        // the place in the hundred is random, but always the same
+        Assert.IsTrue(Enumerable.Range(0, 10).Any(i => new[] { 8, 108, 208 }.All(turn => oldest.Contains(turn + i * 10))));
+    }
+
+    [TestMethod]
+    public void GetX_RemembersRemovedImage()
+    {
+        using var workspace = TestWorkspace.CopyOfTestData();
+        string second, different;
+        using (var minerals = LoadOnlyMarked(workspace)) {
+            var first = Add(minerals, 0, axis: 0, day: 0);
+            second = Add(minerals, 1, axis: 0, day: 1);
+            Add(minerals, 2, axis: 0, day: 2);
+            Add(minerals, 3, axis: 0, day: 3);
+            different = Add(minerals, 4, axis: 1, day: 4);
+            // the recent images after the restart, otherwise all images of this small database would be recent
+            for (var i = 5; i < 25; i++) {
+                minerals.DeleteImg(Add(minerals, i, axis: i, day: i), second);
+            }
+
+            minerals.TakeTurn(first, first);
+            Directory.CreateDirectory(Path.GetDirectoryName(AppFile.GetFileName(first, workspace.MineralsPath, AppConsts.PngExtension))!);
+            minerals.DeleteImg(first, second);
+            Assert.IsTrue(minerals.DeleteImg(first, second));
+            Assert.AreEqual(different, minerals.GetX());
+
+            minerals.MarkShown(minerals.GetImg(second), DateTime.Now.AddDays(1));
+        }
+
+        // after the restart the recent images are taken from the database
+        using var reloaded = workspace.CreateMinerals();
+        reloaded.Load(null);
+        Assert.AreEqual(different, reloaded.GetX());
     }
 }

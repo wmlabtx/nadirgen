@@ -23,10 +23,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="palette\oklab1024_mcgbnbxpg2udv8uz.bin" LogicalName="%(Filename)%(Extension)" />
-  </ItemGroup>
-
-  <ItemGroup>
     <Resource Include="icons\app.png" />
   </ItemGroup>
 

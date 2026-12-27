@@ -25,59 +25,111 @@ crystallized titanium, holographic bismuth weave, jet gemstone, tarnished pyrite
 
 public static class StonePrompts
 {
-    // what makes up the main texture
+    // what makes up the main texture: minerals and kinds of a surface
     public static readonly string[] Bases =
     [
-        "achroite", "actinolite", "adamite", "aegirine", "agate", "alabaster", "amethyst geode", "ametrine",
+        "achroite", "actinolite", "adamite", "aegirine", "agate", "ajoite", "alabaster", "amethyst geode", "ametrine",
         "ammolite", "amphibolite", "andalusite", "andesine", "andesite", "anglesite", "anhydrite", "annabergite",
-        "anorthosite", "anyolite", "aplite", "apophyllite", "aquamarine", "aquaprase", "aragonite", "arkose",
-        "astrophyllite", "atacamite", "augite", "autunite", "aventurine", "axinite", "azurite", "azurmalachite",
-        "banded iron formation", "barite", "beryl", "binghamite", "bioluminescent resin slate", "bloodstone",
-        "blueschist", "bowenite", "brazilianite", "breccia", "breccia pernice", "brochantite", "bronzite", "brucite",
-        "bustamite", "bytownite", "calcite", "carbonatite", "cavansite", "celestial meteorite", "celestine",
-        "cerussite", "chabazite", "chalcedony", "chalcocite", "chalcopyrite", "chalk", "charnockite", "charoite",
-        "charred volcanic porcelain", "chert", "chiastolite", "chondrite meteorite", "chromite", "chrysocolla",
-        "chrysoprase", "cinnabar", "claystone", "clinohumite", "coquina", "cordierite", "covellite",
-        "cracked ceramic mercury", "crocoite", "crystalline silk glass", "cuprite", "dacite", "dalmatian stone",
-        "damascus steel", "danburite", "datolite", "desert rose gypsum", "diatomite", "dichroic prism glass",
-        "diopside", "dioptase", "dolomite", "dragonscale jasper", "dumortierite", "dunite", "eclogite", "eilat stone",
-        "emerald", "enstatite", "epidote", "erythrite", "etched circuit obsidian", "euclase", "eudialyte", "evaporite",
-        "ferrofluid obsidian", "fluorescent calcite", "fluorescent fluorite", "fluorescent willemite",
-        "fluorescent yooperlite", "fluorite", "fordite", "forged bronze slag", "fossilized coral", "frost opal",
-        "frosted aurora quartz", "frosted ice", "frozen lightning glass", "fuchsite", "fulgurite", "galena",
-        "gaspeite", "gem silica", "geyserite", "glacial ice", "gneiss", "goethite", "grandidierite", "granite",
-        "granulite", "graphite", "greenschist", "greywacke", "gypsum", "hackmanite", "halite", "hauyne",
-        "hawk's eye quartz", "heliodor", "hemimorphite", "heulandite", "hiddenite", "hornblende", "hyalite opal",
-        "hypersthene", "ignimbrite", "ilmenite", "indicolite", "iridescent beetle-shell enamel",
-        "iridescent liquid chrome", "iridescent slag glass", "iron meteorite", "ironstone", "jade", "jadeite",
-        "jasper", "kambaba stone", "kammererite", "kimberlite", "komatiite", "kornerupine", "kunzite", "kyanite",
-        "labradorite", "lamprophyre", "lapis lazuli", "larimar", "larvikite", "lazulite", "lepidolite", "limestone",
-        "liquid mercury basalt", "lumachella", "luminous amber", "luminous stained lacquer", "magma slag", "magnetite",
-        "malachite", "marble", "marcasite", "maw-sit-sit", "merlinite", "metallic coral enamel", "microcline",
-        "migmatite", "mimetite", "moldavite", "molten plasma slate", "molybdenite", "monzonite", "mookaite",
-        "mother of pearl", "mother of pearl nacre", "mylonite", "native copper", "native gold", "native silver",
-        "native sulfur", "natrolite", "nebula stone", "nepheline", "neptunite", "norite", "nuummite", "obsidian",
-        "okenite", "olivenite", "onyx", "opalescent dragon-scale enamel", "ophicalcite", "orpiment", "orthoclase",
-        "oxidized patinated copper", "oxidized velvet copper", "pahoehoe lava", "painite", "pallasite meteorite",
-        "peacock ore bornite", "peanut wood", "pearlescent carbon slate", "pectolite", "pegmatite", "peridotite",
-        "petoskey stone", "petrified palm wood", "petrified wood", "phenakite", "phonolite", "phosphorite", "phyllite",
-        "pietersite", "porphyry", "prase", "prismatic oil-slick titanium", "prismatic quartz", "proustite",
-        "pyromorphite", "pyrrhotite", "quartz", "quartzite", "realgar", "rhodochrosite", "rhodonite", "rhyolite",
-        "rock crystal", "rock salt", "ruby in fuchsite", "sandstone", "sardonyx", "scapolite", "scheelite", "schist",
-        "scolecite", "scoria", "scorodite", "selenite", "septarian nodule", "seraphinite", "serpentine",
-        "serpentinite", "shale", "shattuckite", "siderite", "sillimanite", "siltstone", "skarn", "slate",
-        "smithsonite", "smoked nebula glass", "soapstone", "sodalite", "sphalerite", "starlight quartz", "staurolite",
-        "stibnite", "stichtite", "stilbite", "stromatolite", "strontianite", "sugilite", "sunstone", "syenite",
-        "taaffeite", "tarnished astral bronze", "tektite", "thulite", "thunderegg", "tiffany stone", "tiger iron",
-        "tiger's eye", "titanite", "tonalite", "topaz", "torbernite", "trachyte", "travertine", "tremolite", "tufa",
-        "tuff", "turbidite", "turquoise", "ulexite", "uvarovite", "vanadinite", "variscite", "verdite",
-        "vitrified stardust basalt", "vivianite", "void obsidian", "wavellite", "willemite", "witherite", "wolframite",
-        "wollastonite", "zincite", "zoisite",
+        "anodized titanium with blue, violet and gold heat colors", "anorthosite", "anyolite", "aplite", "apophyllite",
+        "aquamarine", "aquaprase", "aragonite", "arkose", "astrophyllite", "atacamite", "augite", "autunite",
+        "aventurine", "axinite", "azurite", "azurmalachite", "banded chalcedony in pastel layers",
+        "banded iron formation", "banded iron formation layers", "barite",
+        "bark and leaf litter imprints in coal shale", "basalt flow with fine cracking", "beryl", "binghamite",
+        "bioluminescent resin slate", "black opal", "bloodstone", "blueschist", "bornite", "botswana agate",
+        "boulder opal", "bowenite", "brazilianite", "breccia", "breccia pernice", "brochantite", "bronzite", "brucite",
+        "bustamite", "bytownite", "calcite", "carbonatite", "carved erosional channels", "cavansite",
+        "cavernous weathered rock with scoured grooves", "celestial meteorite", "celestine", "cerussite", "chabazite",
+        "chalcedony", "chalcocite", "chalcopyrite", "chalk", "charnockite", "charoite", "charred volcanic porcelain",
+        "chert", "chiastolite", "chondrite meteorite", "chromite", "chrysocolla", "chrysoprase", "cinnabar",
+        "claystone", "clinohumite", "cloudy banded jade", "coarse interlocking crystal grain",
+        "columnar jointed cracking pattern", "compacted tuff in fine layers", "concentric agate banding",
+        "conchoidal glassy fracture surface", "contorted banded gneiss", "contorted flow banding",
+        "copper stain streaks", "coquina", "cordierite", "covellite", "cracked ceramic mercury",
+        "cracked glassy surface with internal fractures", "crackled crazing network", "crazy lace swirling bands",
+        "crocoite", "cross-bedded sandstone layers", "crystal-lined vein walls", "crystalline silk glass",
+        "cubic galena crystals", "cuprite", "dacite", "dalmatian stone", "damascus steel", "danburite", "datolite",
+        "delicate dendritic-free pale banding", "dense bed of countless ammonite imprints in grey limestone",
+        "desert rose gypsum", "diatomite", "dichroic prism glass", "diopside", "dioptase", "dolomite",
+        "drusy quartz crystal carpet", "dumortierite", "dunite", "eclogite", "eilat stone", "emerald", "enstatite",
+        "epidote", "eroded sandstone with deep grooves", "erythrite", "etched circuit obsidian", "euclase",
+        "eudialyte", "evaporite", "ferrofluid obsidian", "fine laminated shale layers", "fine layered siltstone",
+        "fine porous grain", "fine ribboned amethyst banding", "fine speckled granite grain",
+        "fine veined translucent alabaster", "flame opal", "flow-folded rhyolite bands",
+        "flowing marbling with thick bands", "flowstone drapery bands", "fluorescent calcite", "fluorescent fluorite",
+        "fluorescent mineral patches under ultraviolet", "fluorescent willemite", "fluorescent yooperlite", "fluorite",
+        "folded and sheared layered rock", "folded mylonite ribbons", "fordite", "forged bronze slag",
+        "fossil leaf imprints layered in dark shale", "fossilized coral", "fractured crystalline cleavage facets",
+        "fractured stone with healed veins", "frost opal", "frosted aurora quartz", "frosted ice",
+        "frozen lightning glass", "frozen mineral flow with glassy ripples", "frozen waves of banded stone",
+        "fuchsite", "fulgurite", "fused glassy melt swirls", "galena",
+        "galvanized zinc with frost-like spangle crystals", "gaspeite", "gem silica", "geode with a crystal rim",
+        "geyserite", "glacial ice", "glassy flow ripples in dark stone", "glassy volcanic flow streaks", "gneiss",
+        "gneiss banding with folded ribbons", "goethite", "gold kintsugi-like veins in cracked stone",
+        "golden pyrite cubes", "golden sheen obsidian", "grandidierite", "granite", "granulite", "graphite",
+        "greenschist", "grey native arsenic with botryoidal metallic crust", "greywacke", "gypsum", "hackmanite",
+        "halite", "hammered brass", "hauyne", "hawk's eye quartz", "heliodor", "hemimorphite", "heulandite",
+        "hiddenite", "hornblende", "hyalite opal", "hypersthene", "ignimbrite", "ilmenite", "indicolite",
+        "ink diffusion clouds in translucent stone", "interlayered translucent and opaque bands",
+        "iridescent liquid chrome", "iridescent oil-slick sheen on dark stone", "iridescent slag glass",
+        "iron meteorite", "iron oxide staining bands", "ironstone", "jade", "jadeite", "jasper", "kambaba stone",
+        "kammererite", "kimberlite", "komatiite", "kornerupine", "kunzite", "kyanite", "labradorite",
+        "lace agate with fine looping bands", "laminated onyx", "lamprophyre", "lapis lazuli",
+        "large crystals in a fine grained matrix", "larimar", "larvikite", "layered travertine banding",
+        "layered tufa", "lazulite", "lepidolite", "liesegang rhythmic rings", "limestone", "liquid mercury basalt",
+        "lumachella", "luminous amber", "luminous stained lacquer", "magma slag", "magnetite", "malachite",
+        "manganese streaks in pale stone", "marble", "marble with dense veining", "marbled soapstone swirls",
+        "marcasite", "maw-sit-sit", "merlinite", "metallic coral enamel", "microcline", "migmatite",
+        "migmatite swirled melt folds", "milky layered calcite", "mimetite", "mineral crust peeling in thin flakes",
+        "mineral deposits in thin sheets", "mineral spring deposits in banded layers",
+        "moire interference bands in polished stone", "moldavite", "molten glow in deep crevices",
+        "molten plasma slate", "molybdenite", "monzonite", "mookaite", "mottled marbled veins", "mylonite",
+        "native copper", "native gold", "native silver", "native sulfur", "natrolite", "nepheline", "neptunite",
+        "nested orbicular rings", "network of fine mineral veins", "norite", "nuummite", "obsidian",
+        "obsidian flow bands", "ocean jasper orbicular swirls", "okenite", "olivenite", "onyx", "ophicalcite",
+        "orpiment", "orthoclase", "oxidized layered crust", "oxidized patinated copper", "oxidized velvet copper",
+        "pahoehoe lava", "painite", "pallasite meteorite", "peacock ore bornite", "pearlescent carbon slate",
+        "pectolite", "pegmatite", "peridotite", "petoskey stone", "petrified palm wood", "petrified wood", "phenakite",
+        "phonolite", "phosphorite", "phyllite", "phyllite silky sheen folds", "pietersite",
+        "plume patterns in translucent stone", "polished fossil-free limestone with fine seams",
+        "polished veined slab", "porphyry", "prase", "prismatic oil-slick titanium", "prismatic quartz", "proustite",
+        "pyromorphite", "pyrrhotite", "quartz", "quartzite", "rainbow banding in a polished slab", "rainbow obsidian",
+        "realgar", "rhodochrosite", "rhodonite", "rhyolite", "ribbon agate stripes", "ripple-marked layers",
+        "rippling liquid-like stone flow", "rock crystal", "rock salt", "ropy cooled lava folds",
+        "rough ore crust with iridescent tarnish", "ruby in fuchsite", "sandstone", "sardonyx", "scapolite",
+        "scheelite", "schist", "schist foliation with glittering layers", "schlieren streaks in granite", "scolecite",
+        "scoria", "scorodite", "selenite", "septarian cracks filled with crystal", "septarian nodule", "seraphinite",
+        "serpentine", "serpentine veining in dark green stone", "serpentinite", "shale", "shattuckite",
+        "sheared mylonite streaks", "siderite", "silky fibrous bands", "sillimanite", "siltstone",
+        "silver sheen obsidian", "silvery cobaltite crystals with pink tarnish", "silvery metallic ribbons", "skarn",
+        "slate", "slickensided polished fault surface", "smithsonite", "smoked nebula glass",
+        "smoky cloudy mineral depths", "smooth polished flowing bands", "soapstone", "sodalite",
+        "sparkling micro-facets", "spectrolite", "specular metallic sheen layers", "sphalerite",
+        "spiral swirled banding", "stalagmite growth layers", "starlight quartz", "staurolite",
+        "stepped iridescent bismuth hopper crystals", "stibnite", "stichtite", "stilbite",
+        "streaked metallic ore texture", "streaked metamorphic banding", "stromatolite", "strontianite",
+        "stylolite seams in limestone", "sugary quartzite grain", "sugilite", "sulfur crystalline crust", "sunstone",
+        "swirled translucent onyx banding", "swirling chalcedony clouds", "swirling lava flow banding", "syenite",
+        "taaffeite", "tarnished astral bronze", "tektite", "thick branching veins cutting through dark stone",
+        "thick sedimentary layers with erosion grooves", "thin rusty veins across weathered rock",
+        "thin section grains under polarized light", "thulite", "thunderegg", "tiffany stone", "tiger iron",
+        "tiger stripe layers", "tiger's eye", "tight wavy lamination", "tightly folded strata", "titanite", "tonalite",
+        "topaz", "torbernite", "trachyte", "travertine", "travertine pores and pale patches", "tremolite", "tufa",
+        "tuff", "turbidite", "turquoise", "ulexite", "uvarovite", "vanadinite", "variscite",
+        "varved fine layers of sediment", "verdite", "vitrified stardust basalt", "vivianite", "void obsidian",
+        "watercolor-like bleeding mineral stains", "wavellite", "wavy ribbon banding", "weathered pitted surface",
+        "white stone with a network of dark veins", "willemite", "wind-carved flowing contour lines", "witherite",
+        "wolframite", "wollastonite", "zebra jasper", "zincite", "zoisite",
     ];
 
     private const int CodeLength = 4;
-    private const double EffectChance = 0.5;
+    private const double EffectChance = 0.7;
+    private const double CoreEffectShare = 0.5;
+    private const double LightChance = 0.25;
     private const double InlayChance = 0.5;
+    private const double SingleShare = 0.5;
+    private const double PairShare = 0.3;
+    private const double ColorChance = 0.4;
+    private const double PropertyChance = 0.2;
 
     public const string Head = "flat texture, ";
     public const string Tail = ", full frame, sharp focus";
@@ -87,22 +139,23 @@ public static class StonePrompts
 
     public static string Random(Random random, out string stone, out string code)
     {
-        // layers: one to three materials, then an optional object set into them, then an optional effect
-        var materials = PickBases(random, 1 + random.Next(3));
-        var body = materials[0];
-        var fragments = new List<string>(materials);
-        var names = new List<string>(materials);
-        if (materials.Length > 1) {
-            var mixes = materials.Length == 2 ? PairMixes : TripleMixes;
+        // layers: one to three units, then an optional object set into them, then an optional effect
+        var units = PickUnits(random, UnitCount(random));
+        var texts = units.Select(unit => unit.Text).ToArray();
+        var body = texts[0];
+        var fragments = units.SelectMany(unit => unit.Parts).ToList();
+        var names = units.Select(unit => unit.Text).ToList();
+        if (units.Length > 1) {
+            var mixes = units.Length == 2 ? PairMixes : TripleMixes;
             var mix = mixes[random.Next(mixes.Length)];
-            body = string.Format(mix, materials);
+            body = string.Format(mix, texts);
             fragments.Insert(0, mix);
         }
 
         if (random.NextDouble() < InlayChance) {
             string item;
             do item = Objects[random.Next(Objects.Length)];
-            while (materials.Contains(item));
+            while (units.Any(unit => unit.Base == item));
 
             var way = ObjectWays[random.Next(ObjectWays.Length)];
             body = string.Format(way, body, item);
@@ -111,9 +164,16 @@ public static class StonePrompts
         }
 
         if (random.NextDouble() < EffectChance) {
-            var effect = Effects[random.Next(Effects.Length)];
+            var effects = random.NextDouble() < CoreEffectShare ? CoreEffects : Effects;
+            var effect = effects[random.Next(effects.Length)];
             body = string.Format(effect, body);
             fragments.Insert(0, effect);
+        }
+
+        if (random.NextDouble() < LightChance) {
+            var light = Lights[random.Next(Lights.Length)];
+            body = $"{body}, {light}";
+            fragments.Insert(0, light);
         }
 
         stone = string.Join(" + ", names);
@@ -121,12 +181,31 @@ public static class StonePrompts
         return Single(body);
     }
 
-    private static string[] PickBases(Random random, int count)
+    // a unit is a base, sometimes with its own color and property
+    private readonly record struct Unit(string? Property, string? Color, string Base)
     {
-        var picked = new List<string>(count);
+        public IEnumerable<string> Parts => new[] { Property, Color, Base }.OfType<string>();
+
+        public string Text => string.Join(' ', Parts);
+    }
+
+    // mixes are layered, so they are not wanted too often
+    private static int UnitCount(Random random)
+    {
+        double roll = random.NextDouble();
+        return roll < SingleShare ? 1 : roll < SingleShare + PairShare ? 2 : 3;
+    }
+
+    private static Unit[] PickUnits(Random random, int count)
+    {
+        var picked = new List<Unit>(count);
         while (picked.Count < count) {
             var name = Bases[random.Next(Bases.Length)];
-            if (!picked.Contains(name)) picked.Add(name);
+            if (picked.Any(unit => unit.Base == name)) continue;
+
+            var color = random.NextDouble() < ColorChance ? SurfaceColors[random.Next(SurfaceColors.Length)] : null;
+            var property = random.NextDouble() < PropertyChance ? SurfaceProperties[random.Next(SurfaceProperties.Length)] : null;
+            picked.Add(new Unit(property, color, name));
         }
 
         return [.. picked];
@@ -148,6 +227,29 @@ public static class StonePrompts
     // experimental: a sharp close-up with volume, not used by Random
     public static string Relief(string material) =>
         $"{material} mineral surface filling the frame, sculpted relief, studio side lighting, focus stacked";
+
+    // a unit gets a random property and a random color before its base
+    public static readonly string[] SurfaceProperties =
+    [
+        "chatoyant", "cloudy", "crystalline", "dusty", "etched", "fibrous", "frosted", "glassy", "glossy", "grainy",
+        "gritty", "honed", "iridescent", "lacquered", "lustrous", "matte", "metallic", "milky", "opalescent",
+        "oxidized", "pearly", "polished", "porous", "resinous", "rough", "shimmering", "silky", "smoky", "sparkling",
+        "speckled", "streaky", "sugary", "translucent", "vitreous",
+    ];
+
+    public static readonly string[] SurfaceColors =
+    [
+        "amber", "apricot", "aqua", "azure", "black and gold", "black and white", "blue and orange", "blue and white",
+        "bone white", "bronze", "burgundy", "burnt orange", "cerulean", "charcoal black", "chartreuse",
+        "chocolate brown", "cobalt blue", "copper", "coral", "cream", "crimson and cream", "crimson red", "cyan",
+        "emerald and gold", "emerald green", "forest green", "fuchsia", "golden yellow", "green and gold",
+        "green and pink", "gunmetal", "indigo", "ivory", "jade green", "lavender", "lemon yellow", "lilac",
+        "lime green", "magenta", "maroon", "midnight black", "mint", "moss green", "mustard", "navy blue", "ochre",
+        "olive green", "orange and teal", "orchid", "peach", "pearl white", "periwinkle", "pink and gray", "plum",
+        "purple and gold", "raspberry", "red and black", "rose pink", "royal blue", "rust", "saffron", "sage green",
+        "salmon", "scarlet", "sienna", "sky blue", "tangerine", "teal", "teal and rust", "terracotta",
+        "turquoise and brown", "ultramarine", "vermilion", "violet", "wine red", "yellow and violet",
+    ];
 
     // the text which goes to the model
     public static string Single(string material) => Head + material + Tail;
@@ -172,37 +274,72 @@ public static class StonePrompts
         "{0}, thin section under cross-polarized light",
         "{0}, septarian filled cracks",
         "{0}, plume agate inclusions",
-        "{0}, jagged broken relief, deep shadows",
+        "{0}, jagged broken relief, even lighting",
         "{0}, fluorescent calcite and willemite patches, red and green glow",
+        "{0}, neon magenta glow seeping from hairline cracks",
+        "{0}, glowing ember-orange hot spots like cooling slag",
+        "{0}, turquoise copper patina runs over bronze-brown metal",
+        "{0}, fine gold flecks scattered across dark glass",
+        "{0}, heat tint temper colors of gold, blue and violet",
+        "{0}, white salt efflorescence crust in patches",
+        "{0}, green verdigris patina blooming in patches",
+        "backlit translucent slab of {0} glowing from behind",
+        "{0}, botryoidal clusters of tiny rounded bubbles",
+        "{0}, frozen gas bubbles and vesicles",
+    ];
+
+    // lighting, the model hears only these: the direction of the light (top, left, right) changes almost nothing
+    public static readonly string[] Lights =
+    [
+        "strong backlighting glowing through translucent layers",
+        "raking side light emphasizing deep micro-relief",
+        "wet glistening",
+    ];
+
+    // the strongest effects, half of all the effects are taken from here
+    public static readonly string[] CoreEffects =
+    [
+        "{0}, gold kintsugi-like metallic veins",
+        "{0}, intense fiery glow",
+        "{0}, iridescent oil-slick rainbow sheen",
+        "luminous amber light inside cracks of dark {0}",
+        "glowing translucent crystals embedded in dark {0}, night",
+        "glowing cyan crystal veins in dark {0}",
+        "dark crystal prisms of {0}, internal fire and light dispersion",
+        "{0}, neon magenta glow seeping from hairline cracks",
+        "{0}, glowing ember-orange hot spots like cooling slag",
+        "backlit translucent slab of {0} glowing from behind",
     ];
 
     // ways to mix two materials so that both stay visible
     public static readonly string[] PairMixes =
     [
         "sedimentary cross-section, tightly folded strata of {0} and {1}",
-        "sedimentary cross-section, wavy ribbons of {0} and {1}",
+        "blotchy mottled {0} and {1}",
         "concentric rings of {0} and {1}, agate-like cross-section",
-        "swirled marbling of {0} and {1}, thick flowing bands",
+        "speckled {0} with grains of {1}",
         "thick branching veins of {0} cutting through {1}",
-        "jagged zigzag bands of {0} and {1}",
+        "{0} cracked, with {1} filling the cracks",
+        "swirled marbling of {0} and {1}, thick flowing bands",
     ];
 
     // the same ways for three materials
     public static readonly string[] TripleMixes =
     [
         "sedimentary cross-section, tightly folded strata of {0}, {1} and {2}",
-        "sedimentary cross-section, wavy ribbons of {0}, {1} and {2}",
+        "blotchy mottled {0}, {1} and {2}",
         "concentric rings of {0}, {1} and {2}, agate-like cross-section",
-        "swirled marbling of {0}, {1} and {2}, thick flowing bands",
+        "speckled {0} with grains of {1} and {2}",
         "thick branching veins of {0} and {1} cutting through {2}",
-        "jagged zigzag bands of {0}, {1} and {2}",
+        "{0} cracked, with {1} and {2} filling the cracks",
+        "swirled marbling of {0}, {1} and {2}, thick flowing bands",
     ];
 
     // not fit for a base (see the comment above), but their texture can grow into one
     public static readonly string[] Objects =
     [
         "abalone shell", "aether crystal", "albite", "alexandrite", "amazonite", "amber", "amber resin", "amblygonite",
-        "amethyst", "ammonite suture shell", "anthracite coal", "apatite", "arsenopyrite", "astral bismuth", "basalt",
+        "amethyst", "anthracite coal", "apatite", "arsenopyrite", "astral bismuth", "basalt",
         "benitoite", "bioluminescent crystal", "bismuth", "bumblebee stone", "carnelian", "cassiterite",
         "chrysanthemum stone", "chrysoberyl", "citrine", "conglomerate", "copper ore", "cracked porcelain gold",
         "crystallized titanium", "diamond", "diorite", "dolostone", "flint", "forsterite", "gabbro", "garnet",
@@ -217,15 +354,14 @@ public static class StonePrompts
     public static readonly string[] ObjectWays =
     [
         "{1} texture bleeding into {0} along natural fractures",
-        "{0} split open, {1} texture inside the fissure",
+        "{0} with {1} texture filling its fissures across the whole surface",
         "molten {1} poured into the cracks of {0}",
         "{0} with glassy {1} droplets on the surface",
-        "drops of molten {1} glass fused onto {0}",
         "{0} with swirls of translucent {1} resin",
         "{1} crystal deep inside glassy {0}, refracting light from within",
     ];
 
-    // the code lists the layers from the outer one: [effect] [way item] [mix] materials
+    // the code lists the layers from the outer one: [light] [effect] [way item] [mix] units, a unit is property color base
     public static string Restore(string code)
     {
         var unknown = new ArgumentException($"Unknown code {code}", nameof(code));
@@ -234,19 +370,53 @@ public static class StonePrompts
         var fragments = code.Chunk(CodeLength)
             .Select(chunk => Fragments.Value.TryGetValue(new string(chunk), out var fragment) ? fragment : throw unknown)
             .ToArray();
-        return Single(Compose(fragments));
+        try {
+            int position = 0;
+            string? light = Lights.Contains(fragments[0]) ? fragments[position++] : null;
+            var body = Layer(fragments, ref position);
+            if (light is not null) body = $"{body}, {light}";
+            return position == fragments.Length ? Single(body) : throw unknown;
+        }
+        catch (IndexOutOfRangeException) {
+            throw unknown;
+        }
     }
 
-    private static string Compose(string[] fragments)
+    private static string Layer(string[] fragments, ref int position)
     {
-        var head = fragments[0];
-        if (Effects.Contains(head)) return string.Format(head, Compose(fragments[1..]));
-        if (ObjectWays.Contains(head)) return string.Format(head, Compose(fragments[2..]), fragments[1]);
-        return fragments.Length == 1 ? head : string.Format(head, fragments[1..]);
+        var head = fragments[position];
+        if (Effects.Contains(head)) {
+            position++;
+            return string.Format(head, Layer(fragments, ref position));
+        }
+
+        if (ObjectWays.Contains(head)) {
+            var item = fragments[position + 1];
+            position += 2;
+            return string.Format(head, Layer(fragments, ref position), item);
+        }
+
+        int count = PairMixes.Contains(head) ? 2 : TripleMixes.Contains(head) ? 3 : 0;
+        if (count == 0) return UnitText(fragments, ref position);
+
+        position++;
+        var units = new object[count];
+        for (int i = 0; i < count; i++) units[i] = UnitText(fragments, ref position);
+        return string.Format(head, units);
+    }
+
+    // [property] [color] base: the lists do not overlap, so the parts are told apart by the lists
+    private static string UnitText(string[] fragments, ref int position)
+    {
+        var parts = new List<string>(3);
+        if (SurfaceProperties.Contains(fragments[position])) parts.Add(fragments[position++]);
+        if (SurfaceColors.Contains(fragments[position])) parts.Add(fragments[position++]);
+        parts.Add(fragments[position++]);
+        return string.Join(' ', parts);
     }
 
     private static readonly Lazy<Dictionary<string, string>> Fragments =
-        new(() => Bases.Concat(Effects).Concat(PairMixes).Concat(TripleMixes).Concat(Objects).Concat(ObjectWays).Distinct().ToDictionary(Code));
+        new(() => Bases.Concat(Effects).Concat(PairMixes).Concat(TripleMixes).Concat(Objects).Concat(ObjectWays).Concat(Lights).Concat(SurfaceProperties).Concat(SurfaceColors).Distinct().ToDictionary(Code));
 
     // FNV-1a of the text: adding or moving list items keeps the codes of the others
     private static string Code(string fragment)
@@ -458,7 +628,7 @@ public static class StonePrompts
         "iridescent liquid chrome", "opalescent dragon-scale enamel", "charred volcanic porcelain",
         "holographic bismuth weave", "molten plasma slate", "frosted aurora quartz", "etched circuit obsidian",
         "oxidized velvet copper", "luminous stained lacquer", "pearlescent carbon slate", "frozen lightning glass",
-        "bioluminescent resin slate", "iridescent beetle-shell enamel", "tarnished astral bronze",
+        "bioluminescent resin slate", "tarnished astral bronze",
         "vitrified stardust basalt", "cracked ceramic mercury", "crystalline silk glass", "metallic coral enamel",
         "translucent ember amber", "prismatic oil-slick titanium",
     ];

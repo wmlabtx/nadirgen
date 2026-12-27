@@ -24,7 +24,7 @@ public class MineralsBadImageTests
         File.WriteAllBytes(mex, AppCrypto.Encrypt(damaged, damagedHash));
         var vector = new float[AppConsts.VectorSize];
         vector[0] = 1;
-        minerals.AddImg(new Img(damagedHash, DateTime.Now, RotateMode.None, FlipMode.None, 0, string.Empty, 0), vector);
+        minerals.AddImg(new Img(damagedHash, DateTime.Now, RotateMode.None, FlipMode.None, 0, string.Empty, string.Empty), vector);
 
         minerals.Find(damagedHash, null);
 

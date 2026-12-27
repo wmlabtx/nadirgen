@@ -197,8 +197,8 @@ public sealed partial class Minerals : IDisposable
         lock (_lock) {
             using var command = new SqliteCommand(
                 code.Length == 0
-                    ? $"SELECT {AttributeHash}, {AttributeTags} FROM {TableImages} WHERE {AttributeTags} = '' ORDER BY {AttributeRecycled}, {AttributeHash}"
-                    : $"SELECT {AttributeHash}, {AttributeTags} FROM {TableImages} WHERE {AttributeTags} LIKE '%' || @code || '%' ORDER BY {AttributeRecycled}, {AttributeHash}",
+                    ? $"SELECT {AttributeHash}, {AttributeTags} FROM {TableImages} WHERE {AttributeTags} = '' ORDER BY {AttributeRecycled} <> '', {AttributeHash}"
+                    : $"SELECT {AttributeHash}, {AttributeTags} FROM {TableImages} WHERE {AttributeTags} LIKE '%' || @code || '%' ORDER BY {AttributeRecycled} <> '', {AttributeHash}",
                 _sqlConnection);
             command.Parameters.AddWithValue("@code", code);
             using var reader = command.ExecuteReader();

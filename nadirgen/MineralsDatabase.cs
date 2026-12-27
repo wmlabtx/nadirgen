@@ -52,7 +52,7 @@ public sealed partial class Minerals : IDisposable
             command.Parameters.AddWithValue("@hash", hash);
             using var reader = command.ExecuteReader();
             if (!reader.Read()) {
-                return new Img(string.Empty, DateTime.MinValue, RotateMode.None, FlipMode.None, 0, string.Empty, 0);
+                return new Img(string.Empty, DateTime.MinValue, RotateMode.None, FlipMode.None, 0, string.Empty, string.Empty);
             }
 
             return new Img(
@@ -62,7 +62,7 @@ public sealed partial class Minerals : IDisposable
                 FlipMode: (FlipMode)reader.GetInt32(2),
                 Counter: reader.GetInt32(3),
                 Tags: reader.GetString(4),
-                Recycled: reader.GetInt32(5));
+                Recycled: reader.GetString(5));
         }
     }
 
@@ -72,24 +72,50 @@ public sealed partial class Minerals : IDisposable
         return img with { LastView = lastView, Counter = img.Counter + 1 };
     }
 
-    // the turn is taken when the image appears, whatever happens to it later
-    public void TakeTurn(string hash, DateTime now)
+    // the turn is taken when the images appear, whatever happens to them later
+    public void TakeTurn(string hashX, string hashY)
     {
         lock (_lock) {
             _shows++;
-            List<string> codes;
-            if (hash == _turn.Hash) {
-                // only the tag which got the turn moves back, otherwise shared images could hold another tag forever
-                codes = _turn.Code is null ? [] : [_turn.Code];
-            }
-            else {
-                var img = GetImg(hash);
-                codes = img.Recycled > 0 ? [] : SplitTags(img.Tags);
+            // a rotated image is shown again
+            if (hashX == _lastShown) {
+                return;
             }
 
-            using var transaction = _sqlConnection.BeginTransaction();
-            UpdateTagsLastView(codes, now, transaction);
-            transaction.Commit();
+            _lastShown = hashX;
+            AddRecent(hashX);
+            AddRecent(hashY);
+        }
+    }
+
+    private void AddRecent(string hash)
+    {
+        if (!HasVector(hash)) {
+            return;
+        }
+
+        _recent.Enqueue(GetVector(hash).ToArray());
+        while (_recent.Count > MaxRecent) {
+            _recent.Dequeue();
+        }
+    }
+
+    private void LoadRecent()
+    {
+        lock (_lock) {
+            using var command = new SqliteCommand(
+                $"SELECT {AttributeHash} FROM {TableImages} ORDER BY {AttributeLastView} DESC LIMIT {MaxRecent}",
+                _sqlConnection);
+            using var reader = command.ExecuteReader();
+            var hashes = new List<string>();
+            while (reader.Read()) {
+                hashes.Add(reader.GetString(0));
+            }
+
+            _recent.Clear();
+            foreach (var hash in Enumerable.Reverse(hashes)) {
+                AddRecent(hash);
+            }
         }
     }
 
@@ -147,7 +173,7 @@ public sealed partial class Minerals : IDisposable
         var result = new HashSet<string>();
         lock (_lock) {
             using var command = new SqliteCommand(
-                $"SELECT {AttributeHash} FROM {TableImages} WHERE {AttributeRecycled} > 0",
+                $"SELECT {AttributeHash} FROM {TableImages} WHERE {AttributeRecycled} <> ''",
                 _sqlConnection);
             using var reader = command.ExecuteReader();
             while (reader.Read()) {
@@ -158,19 +184,19 @@ public sealed partial class Minerals : IDisposable
         return result;
     }
 
-    public bool DeleteImg(string hash)
+    // the first call marks the image with the hash of its partner, the second one removes it
+    public bool DeleteImg(string hash, string partner)
     {
         lock (_lock) {
             using var command = new SqliteCommand(
                 $"SELECT {AttributeRecycled} FROM {TableImages} WHERE {AttributeHash} = @hash",
                 _sqlConnection);
             command.Parameters.AddWithValue("@hash", hash);
-            var recycled = command.ExecuteScalar() is long value
-                ? (int)value
-                : throw new InvalidDataException($"Image {hash} not found");
+            var recycled = command.ExecuteScalar() as string
+                ?? throw new InvalidDataException($"Image {hash} not found");
 
-            if (recycled < MaxRecycled) {
-                UpdateImgInDatabase(hash, null, (AttributeRecycled, recycled + 1));
+            if (recycled.Length == 0) {
+                UpdateImgInDatabase(hash, null, (AttributeRecycled, partner));
                 return false;
             }
 
@@ -180,7 +206,7 @@ public sealed partial class Minerals : IDisposable
     }
 
     public void ConfirmImg(string hash) =>
-        UpdateImgInDatabase(hash, null, (AttributeRecycled, 0));
+        UpdateImgInDatabase(hash, null, (AttributeRecycled, string.Empty));
 
     private void RemoveImg(string hash)
     {
@@ -214,148 +240,62 @@ public sealed partial class Minerals : IDisposable
         File.Move(temp, file, overwrite: true);
     }
 
-    // untagged and tagged images take turns, and within the tagged turns every tag is equal;
-    // images marked for deletion are out of these queues and have a show of their own now and then,
-    // images never confirmed also have one but stay in the common queues as well
+    // new images, never confirmed, have a show of their own, so a series is mixed with viewed images;
+    // images marked for deletion are out of all these shows
     public string GetX()
     {
         lock (_lock) {
-            var tagLastView = new Dictionary<string, long>();
-            using (var command = new SqliteCommand($"SELECT {AttributeCode}, {AttributeLastView} FROM {TableTags}", _sqlConnection)) {
-                using var reader = command.ExecuteReader();
-                while (reader.Read()) {
-                    tagLastView[reader.GetString(0)] = reader.GetInt64(1);
-                }
-            }
-
+            const string marked = $"{AttributeRecycled} <> ''";
+            const string isNew = $"{AttributeRecycled} = '' AND {AttributeCounter} = 0";
+            const string viewed = $"{AttributeRecycled} = '' AND {AttributeCounter} > 0";
             var skip = JsonSerializer.Serialize(_unreadable);
-            const string notSkipped = $"{AttributeHash} NOT IN (SELECT value FROM json_each(@skip))";
 
-            var newestTagged = tagLastView.Where(pair => pair.Key.Length > 0).Select(pair => pair.Value).DefaultIfEmpty().Max();
-            var untaggedTurn = tagLastView.GetValueOrDefault(string.Empty) <= newestTagged;
-
-            string? FindUntagged(long? limit)
+            string[] FindOldest(string condition, int count)
             {
-                using var oldest = new SqliteCommand(
-                    $"SELECT {AttributeHash} FROM {TableImages} WHERE {AttributeTags} = '' AND {AttributeRecycled} = 0 AND {notSkipped} AND {AttributeCounter} <= @limit ORDER BY {AttributeLastView}, {AttributeHash} LIMIT 1",
-                    _sqlConnection);
-                oldest.Parameters.AddWithValue("@skip", skip);
-                oldest.Parameters.AddWithValue("@limit", limit ?? long.MaxValue);
-                return oldest.ExecuteScalar() as string;
-            }
-
-            (string Code, string Hash)? FindTagged(long? limit)
-            {
-                var oldestOfTag = new Dictionary<string, string>();
                 using var select = new SqliteCommand(
-                    $"SELECT {AttributeHash}, {AttributeTags} FROM {TableImages} WHERE {AttributeTags} <> '' AND {AttributeRecycled} = 0 AND {notSkipped} AND {AttributeCounter} <= @limit ORDER BY {AttributeLastView}, {AttributeHash}",
+                    $"""
+                    SELECT {AttributeHash} FROM {TableImages}
+                    WHERE {condition} AND {AttributeHash} NOT IN (SELECT value FROM json_each(@skip))
+                    ORDER BY {AttributeLastView}, {AttributeHash} LIMIT {count}
+                    """,
                     _sqlConnection);
                 select.Parameters.AddWithValue("@skip", skip);
-                select.Parameters.AddWithValue("@limit", limit ?? long.MaxValue);
-                using var rows = select.ExecuteReader();
-                while (rows.Read()) {
-                    foreach (var code in SplitTags(rows.GetString(1))) {
-                        oldestOfTag.TryAdd(code, rows.GetString(0));
-                    }
+                using var reader = select.ExecuteReader();
+                var hashes = new List<string>();
+                while (reader.Read()) {
+                    hashes.Add(reader.GetString(0));
                 }
 
-                return oldestOfTag.Count == 0
-                    ? null
-                    : oldestOfTag
-                        .OrderBy(pair => tagLastView.GetValueOrDefault(pair.Key))
-                        .ThenBy(pair => pair.Key, StringComparer.Ordinal)
-                        .Select(pair => (pair.Key, pair.Value))
-                        .First();
+                return [.. hashes];
             }
 
-            string? FindOldest(string condition)
+            string? FindDifferent(string condition)
             {
-                using var oldest = new SqliteCommand(
-                    $"SELECT {AttributeHash} FROM {TableImages} WHERE {condition} AND {notSkipped} ORDER BY {AttributeLastView}, {AttributeHash} LIMIT 1",
-                    _sqlConnection);
-                oldest.Parameters.AddWithValue("@skip", skip);
-                return oldest.ExecuteScalar() as string;
+                var candidates = FindOldest(condition, Math.Max(Candidates, _hashToIndex.Count / OldestShare));
+                Random.Shared.Shuffle(candidates);
+                return candidates.Take(Candidates).MaxBy(GetDistanceToRecent);
             }
-
-            string? FindRecycled() => FindOldest($"{AttributeRecycled} > 0");
 
             var due = ((_shows + 1) % QueuePeriod) switch {
-                RecycledTurn => FindRecycled(),
-                NewTurn => FindOldest($"{AttributeCounter} = 0 AND {AttributeRecycled} = 0"),
-                _ => null
+                RecycledTurn when GetRecycledHashes().Count >= MinRecycled => FindOldest(marked, 1),
+                NewTurn => FindOldest(isNew, 1),
+                OldestTurn when (_shows + 1) % OldestPeriod == _oldestTurn => FindOldest(viewed, 1),
+                _ => []
             };
-            if (due is not null) {
-                _turn = (due, null);
-                return due;
-            }
 
-            string? Pick(long? limit)
-            {
-                var untagged = untaggedTurn ? FindUntagged(limit) : null;
-                if (untagged is null && FindTagged(limit) is { } tagged) {
-                    _turn = (tagged.Hash, tagged.Code);
-                    return tagged.Hash;
-                }
-
-                untagged ??= FindUntagged(limit);
-                if (untagged is not null) {
-                    _turn = (untagged, string.Empty);
-                }
-
-                return untagged;
-            }
-
-            // a tag whose images are all above the limit gives up its turn; the limit is lifted if nothing else is left
-            var shownLimit = GetShownLimit();
-            var picked = Pick(shownLimit) ?? (shownLimit is null ? null : Pick(null));
-            if (picked is not null) {
-                return picked;
-            }
-
-            // nothing but marked images is left
-            var last = FindRecycled() ?? string.Empty;
-            _turn = (last, null);
-            return last;
+            // nothing but marked images may be left
+            return due.FirstOrDefault()
+                ?? FindDifferent(viewed)
+                ?? FindDifferent(isNew)
+                ?? FindOldest(marked, 1).FirstOrDefault()
+                ?? string.Empty;
         }
     }
 
-    // the median of the counters of the viewed images, not marked ones, scaled; null while nothing is viewed
-    private long? GetShownLimit()
+    private float GetDistanceToRecent(string hash)
     {
-        const string viewed = $"{AttributeCounter} >= 1 AND {AttributeRecycled} = 0";
-        using var command = new SqliteCommand(
-            $"SELECT {AttributeCounter} FROM {TableImages} WHERE {viewed} ORDER BY {AttributeCounter} LIMIT 1 OFFSET (SELECT COUNT(*) FROM {TableImages} WHERE {viewed}) / 2",
-            _sqlConnection);
-        return command.ExecuteScalar() is long median ? median * ShownLimitFactor + ShownLimitOffset : null;
-    }
-
-    public void UpdateTagsLastView(string tags, DateTime lastView)
-    {
-        var codes = SplitTags(tags);
-        lock (_lock) {
-            using var transaction = _sqlConnection.BeginTransaction();
-            UpdateTagsLastView(codes, lastView, transaction);
-            transaction.Commit();
-        }
-    }
-
-    private void UpdateTagsLastView(List<string> codes, DateTime lastView, SqliteTransaction transaction)
-    {
-        lock (_lock) {
-            using var command = new SqliteCommand(
-                $"""
-                INSERT INTO {TableTags} ({AttributeCode}, {AttributeLastView}) VALUES (@code, @lastview)
-                ON CONFLICT ({AttributeCode}) DO UPDATE SET {AttributeLastView} = excluded.{AttributeLastView}
-                """,
-                _sqlConnection,
-                transaction);
-            var code = command.Parameters.Add("@code", SqliteType.Text);
-            command.Parameters.AddWithValue("@lastview", lastView.Ticks);
-            foreach (var value in codes) {
-                code.Value = value;
-                command.ExecuteNonQuery();
-            }
-        }
+        var vector = GetVector(hash).ToArray();
+        return _recent.Count == 0 ? 0f : _recent.Min(recent => AppSiglip.Distance(vector, recent));
     }
 
     private static List<string> SplitTags(string tags)

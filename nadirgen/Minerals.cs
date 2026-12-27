@@ -23,14 +23,20 @@ public sealed partial class Minerals(
     private const string AttributeCounter = "counter";
     private const string AttributeTags = "tags";
     private const string AttributeRecycled = "recycled";
-    private const int MaxRecycled = 1;
-    // of every ten shows one is for a marked image and one, half a period apart, is for a new one
+    // of every ten shows one is for a new image and one is for a marked image when there are enough of them
     private const int QueuePeriod = 10;
     private const int RecycledTurn = 0;
     private const int NewTurn = 5;
-    // the common queues skip images shown more than this many times the median, so a rare tag cannot run away with its counter
-    private const int ShownLimitFactor = 4;
-    private const int ShownLimitOffset = 1;
+    // one of every hundred shows is for the longest unseen image, so that none is ever lost
+    private const int OldestPeriod = 100;
+    private const int OldestTurn = 8;
+    // the other shows take a few random images of the longest unseen tenth and choose the one least like the recent ones
+    private const int OldestShare = 10;
+    private const int Candidates = 5;
+    // both images of the last ten shows
+    private const int MaxRecent = 20;
+    // marked images wait until so many of them are collected
+    private const int MinRecycled = 1000;
     private const int MaxFailuresInRow = 20;
     private const string BadExtension = "bin";
 
@@ -51,12 +57,17 @@ public sealed partial class Minerals(
     private readonly string _bad_path = bad_path;
     // images that cannot be read are not offered again until the restart
     private readonly HashSet<string> _unreadable = [];
-    // the image chosen by GetX and the tag it was chosen for, no tag for a marked or new image
-    private (string Hash, string? Code) _turn = (string.Empty, string.Empty);
+    // copies of the vectors, so a removed image is remembered as well
+    private readonly Queue<float[]> _recent = new();
+    private string _lastShown = string.Empty;
     private int _shows;
+    // random, otherwise sessions shorter than the period would never come to it; the last digit keeps it off the other turns
+    private readonly int _oldestTurn = Random.Shared.Next(OldestPeriod / QueuePeriod) * QueuePeriod + OldestTurn;
     private readonly byte[] _key = key;
     private readonly Lock _textureLock = new();
     private AppTexture? _texture;
+    private readonly Lock _siglipLock = new();
+    private AppSiglip? _siglip;
 
     public bool ShowXOR;
 
@@ -127,6 +138,7 @@ public sealed partial class Minerals(
         _freeSlots = new Stack<int>(Enumerable.Range(counter, numVectors - counter).Reverse());
         progress?.Report($"Loaded {counter} vectors");
         LoadTags();
+        LoadRecent();
     }
 
 
@@ -158,6 +170,7 @@ public sealed partial class Minerals(
             _imgPanels[1]?.Picture?.Dispose();
             _imgPanels[1] = null;
             _texture?.Dispose();
+            UnloadSiglip();
             _sqlConnection.Dispose();
         }
 

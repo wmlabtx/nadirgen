@@ -286,10 +286,7 @@ public class MainWindowTests
     [TestMethod]
     public void MainWindow_DeleteMarksImage()
     {
-        var signs = new List<string>();
-        var greens = new List<int>();
-        var signColors = new List<Color>();
-        bool removed = false, stillFirst = true;
+        var removed = false;
         RunOnStaThread(workspace => {
             if (workspace.ImageCount < 3) {
                 Assert.Inconclusive("tests/database has fewer than 3 images, run MineralsTests first");
@@ -301,24 +298,29 @@ public class MainWindowTests
             var boxLeft = (Image)window.FindName("BoxLeft");
             var boxRight = (Image)window.FindName("BoxRight");
             var delete = typeof(MainWindow).GetMethod("ImgPanelDeleteLeft", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            var find = typeof(MainWindow).GetMethod("FindAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            var draw = typeof(MainWindow).GetMethod("DrawCanvas", BindingFlags.Instance | BindingFlags.NonPublic)!;
             Exception? failure = null;
 
             window.Loaded += async (_, _) => {
                 try {
                     await WaitFor(() => boxLeft.Source is not null && boxRight.Source is not null, "pictures");
                     var hash = minerals.GetPanel(0)!.Value.Hash;
-                    for (var level = 1; level <= 3; level++) {
-                        delete.Invoke(window, null);
-                        var prefix = $"{new string(AppConsts.CharRecycled, level)} ";
-                        await WaitFor(() => labelLeft.Text.StartsWith(prefix), $"{level} sign(s)");
-                        stillFirst &= minerals.GetPanel(0)!.Value.Hash == hash;
-                        signs.Add(labelLeft.Text.Split('\n')[0]);
-                        greens.Add(((SolidColorBrush)labelLeft.Background).Color.G);
-                        signColors.Add(((SolidColorBrush)((Run)labelLeft.Inlines.FirstInline).Foreground).Color);
-                    }
+                    var partner = minerals.GetPanel(1)!.Value.Hash;
+                    var sign = AppConsts.CharRecycled.ToString();
+                    delete.Invoke(window, null);
+                    await WaitFor(() => boxLeft.IsEnabled, "mark");
+                    Assert.AreEqual(partner, minerals.GetImg(hash).Recycled);
+
+                    await (Task)find.Invoke(window, [minerals, hash])!;
+                    draw.Invoke(window, null);
+                    Assert.StartsWith(sign, labelLeft.Text);
+                    Assert.AreEqual(hash, minerals.GetPanel(0)!.Value.Hash);
+                    Assert.AreEqual(partner, minerals.GetPanel(1)!.Value.Hash);
 
                     delete.Invoke(window, null);
-                    await WaitFor(() => !minerals.ContainsImg(hash) && !labelLeft.Text.StartsWith(AppConsts.CharRecycled.ToString()), "removal");
+                    await WaitFor(() => boxLeft.IsEnabled, "removal");
+                    Assert.IsFalse(minerals.ContainsImg(hash));
                     removed = true;
                 }
                 catch (Exception exception) {
@@ -336,17 +338,7 @@ public class MainWindowTests
             }
         }, TimeSpan.FromMinutes(3));
 
-        Assert.IsTrue(stillFirst, "the deleted image left the left panel before it was removed");
-        Assert.HasCount(3, signs);
-        for (var level = 1; level <= 3; level++) {
-            StringAssert.StartsWith(signs[level - 1], new string(AppConsts.CharRecycled, level) + " ");
-            Assert.DoesNotContain(new string(AppConsts.CharRecycled, level + 1), signs[level - 1]);
-        }
-
-        Assert.IsTrue(greens[0] > greens[1] && greens[1] > greens[2], $"red is not getting stronger: {string.Join(", ", greens)}");
-        Assert.AreEqual(signColors[0], signColors[1]);
-        Assert.AreNotEqual(signColors[1], signColors[2]);
-        Assert.IsTrue(removed, "the image was not removed by the fourth deletion");
+        Assert.IsTrue(removed, "the image was not removed by the second deletion");
     }
 
     [TestMethod]

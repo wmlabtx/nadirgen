@@ -43,7 +43,8 @@ public sealed class SdxlGenerator : IDisposable
         int deviceId = 0)
     {
         _tokenizer = ClipTokenizer.Load(Path.Combine(baseDir, "tokenizer"));
-        using var cpu = new SessionOptions { GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL };
+        // 8 threads: with the default (all 24 cores, E-cores too) the text encoders are three times slower
+        using var cpu = new SessionOptions { GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL, IntraOpNumThreads = 8 };
         using var gpu = CreateCudaOptions(deviceId);
 
         _textEncoder1 = new InferenceSession(Path.Combine(baseDir, "text_encoder", "model.onnx"), cpu);

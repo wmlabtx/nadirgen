@@ -1,5 +1,4 @@
 using System.IO;
-using nadirgen.palette;
 
 namespace nadirgen;
 
@@ -13,6 +12,7 @@ public sealed partial class Minerals : IDisposable
 
     private AppTexture GetTexture(IProgress<string>? progress)
     {
+        UnloadSiglip();
         lock (_textureLock) {
             if (_texture is null) {
                 progress?.Report($"Loading texture model{AppConsts.CharEllipsis}");
@@ -63,28 +63,23 @@ public sealed partial class Minerals : IDisposable
                         bad++;
                     }
                     else {
-                        var vector = AppPalette.GetVector(image);
-                        if (vector == null) {
-                            bad++;
-                        }
-                        else {
-                            var lastview = GetRecommendedLastView();
-                            var imgnew = new Img(
-                                Hash: hash,
-                                LastView: lastview,
-                                RotateMode: RotateMode.None,
-                                FlipMode: FlipMode.None,
-                                Counter: 0,
-                                Tags: string.Empty,
-                                Recycled: 0);
+                        var lastview = GetRecommendedLastView();
+                        var imgnew = new Img(
+                            Hash: hash,
+                            LastView: lastview,
+                            RotateMode: RotateMode.None,
+                            FlipMode: FlipMode.None,
+                            Counter: 0,
+                            Tags: string.Empty,
+                            Recycled: string.Empty);
 
-                            AddImg(imgnew, vector.AsSpan());
-                            var texture = GetTexture(progress);
-                            progress?.Report($"generating cover for {Path.GetFileName(orgfilename)}{AppConsts.CharEllipsis}");
-                            AppFile.WriteData(hash, orgimagedata, _minerals_path, _key, texture);
-                            File.Delete(orgfilename);
-                            added++;
-                        }
+                        // the vector stays empty until all covers are ready
+                        AddImg(imgnew, new float[AppConsts.VectorSize]);
+                        var texture = GetTexture(progress);
+                        progress?.Report($"generating cover for {Path.GetFileName(orgfilename)}{AppConsts.CharEllipsis}");
+                        AppFile.WriteData(hash, orgimagedata, _minerals_path, _key, texture);
+                        File.Delete(orgfilename);
+                        added++;
                     }
                 }
             }
@@ -123,6 +118,7 @@ public sealed partial class Minerals : IDisposable
             }
         }
 
+        ComputeEmptyVectors(progress);
         progress?.Report($"clean-up {_import_path}{AppConsts.CharEllipsis}");
         CleanupDirectories(_import_path, progress);
         progress?.Report($"Imported a:{added}/f:{found}/b:{bad}/m:{missed}");

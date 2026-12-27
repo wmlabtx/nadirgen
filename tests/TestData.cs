@@ -99,6 +99,8 @@ internal sealed class TestWorkspace : IDisposable
 
     public string BadPath => _badPath;
 
+    public string ImportPath => _importPath;
+
     public static TestWorkspace CopyOfTestData()
     {
         var workspace = new TestWorkspace(Path.Combine(Path.GetTempPath(), $"nadirgen-test-{Guid.NewGuid():N}"));

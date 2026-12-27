@@ -1,4 +1,3 @@
-using nadirgen.palette;
 using System.IO;
 
 namespace nadirgen;
@@ -88,7 +87,7 @@ public sealed partial class Minerals : IDisposable
             }
 
             using (picture) {
-                SetVector(img, AppPalette.GetVector(picture));
+                SetVector(img, ComputeVector(picture, progress));
             }
 
             // the png may be left by an interrupted conversion

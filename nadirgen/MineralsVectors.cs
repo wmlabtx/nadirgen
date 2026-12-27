@@ -1,5 +1,4 @@
-﻿using nadirgen.palette;
-using System.Security.Policy;
+﻿using System.Security.Policy;
 using System.IO;
 using System.Text;
 
@@ -14,6 +13,48 @@ public sealed partial class Minerals : IDisposable
     private readonly Dictionary<string, int> _hashToIndex = new(StringComparer.Ordinal);
     private string[] _slotToHash = [];
     private Stack<int> _freeSlots = new();
+
+    private float[] ComputeVector(AppPicture picture, IProgress<string>? progress)
+    {
+        lock (_siglipLock) {
+            if (_siglip is null) {
+                progress?.Report($"Loading vector model{AppConsts.CharEllipsis}");
+                _siglip = new AppSiglip(models_path);
+            }
+
+            return _siglip.GetVector(picture);
+        }
+    }
+
+    private bool HasVector(string hash) => GetVector(hash).ContainsAnyExcept(0f);
+
+    // also completes the records left by an interrupted import
+    private void ComputeEmptyVectors(IProgress<string>? progress)
+    {
+        var hashes = GetAllHashes().Where(hash => !HasVector(hash)).ToArray();
+        for (var i = 0; i < hashes.Length; i++) {
+            var hash = hashes[i];
+            progress?.Report($"calculating vector {i + 1} of {hashes.Length}{AppConsts.CharEllipsis}");
+            var data = AppFile.ReadData(hash, _minerals_path, _key);
+            if (data is null || !AppPicture.TryLoad(data, out var picture)) {
+                progress?.Report($"{hash} cannot be read, its vector is empty");
+                continue;
+            }
+
+            using (picture) {
+                SetVector(GetImg(hash), ComputeVector(picture, progress));
+            }
+        }
+    }
+
+    // 8 GB of video memory do not hold both models: a cover takes 50 seconds instead of 2
+    private void UnloadSiglip()
+    {
+        lock (_siglipLock) {
+            _siglip?.Dispose();
+            _siglip = null;
+        }
+    }
 
     private void AllocateVectors(int capacity)
     {
@@ -115,7 +156,7 @@ public sealed partial class Minerals : IDisposable
             var query = _vectors.AsSpan(slotX * AppConsts.VectorSize, AppConsts.VectorSize).ToArray();
             var distances = new float[candidates.Length];
             Parallel.For(0, candidates.Length, i => {
-                distances[i] = AppPalette.Distance(query, _vectors.AsSpan(candidates[i].Value * AppConsts.VectorSize, AppConsts.VectorSize));
+                distances[i] = AppSiglip.Distance(query, _vectors.AsSpan(candidates[i].Value * AppConsts.VectorSize, AppConsts.VectorSize));
             });
 
             var position = counter % Math.Min(PartnerRotation, candidates.Length);
@@ -124,6 +165,23 @@ public sealed partial class Minerals : IDisposable
                 .ThenBy(i => candidates[i].Key, StringComparer.Ordinal)
                 .Select(i => candidates[i].Key)
                 .ElementAt(position);
+        }
+    }
+
+    // the partner which is gone takes the mark with it, so the last copy is never removed
+    private void DropLostMark(string hash)
+    {
+        var recycled = GetImg(hash).Recycled;
+        if (recycled.Length > 0 && !ContainsImg(recycled)) {
+            ConfirmImg(hash);
+        }
+    }
+
+    // a marked image is shown with the partner it was marked with, even if that one is marked too
+    private string GetPartner(Img img)
+    {
+        lock (_lock) {
+            return img.Recycled.Length > 0 && !_unreadable.Contains(img.Recycled) ? img.Recycled : GetY(img.Hash);
         }
     }
 
@@ -176,6 +234,7 @@ public sealed partial class Minerals : IDisposable
                 }
             }
 
+            DropLostMark(hashX);
             if (!SetLeftPanel(hashX, progress)) {
                 SetAside(hashX, progress);
                 failures++;
@@ -184,7 +243,7 @@ public sealed partial class Minerals : IDisposable
             }
 
             var imgX = GetImg(hashX);
-            if (GetVector(hashX).Length != AppConsts.VectorSize) {
+            if (!HasVector(hashX)) {
                 progress?.Report($"calculating vector{AppConsts.CharEllipsis}");
                 var imagedata = AppFile.ReadData(hashX, _minerals_path, _key);
                 if (imagedata == null || !AppPicture.TryLoad(imagedata, out var picture)) {
@@ -193,11 +252,11 @@ public sealed partial class Minerals : IDisposable
                 }
 
                 using (picture) {
-                    SetVector(imgX, AppPalette.GetVector(picture));
+                    SetVector(imgX, ComputeVector(picture, progress));
                 }
             }
 
-            var hashY = GetY(hashX);
+            var hashY = GetPartner(imgX);
             if (hashY.Length == 0) {
                 progress?.Report($"no partner for {hashX}");
                 return;
@@ -217,7 +276,7 @@ public sealed partial class Minerals : IDisposable
             var lastview = Helper.TimeIntervalToString(DateTime.Now.Subtract(imgX.LastView));
             sb.Append($"[{lastview} ago] ");
             progress?.Report(sb.ToString());
-            TakeTurn(hashX, DateTime.Now);
+            TakeTurn(hashX, hashY);
             break;
         }
         while (true);
@@ -257,15 +316,19 @@ public sealed partial class Minerals : IDisposable
         // marking the left image is a view of it too
         MarkShown(GetImg(hashX), now);
         TouchPanels(now);
-        DeleteImg(hashX);
+        DeleteImg(hashX, _imgPanels[1]!.Value.Hash);
     }
 
     public void DeleteRight(IProgress<string>? progress)
     {
         progress?.Report($"Deleting{AppConsts.CharEllipsis}");
+        var hashX = _imgPanels[0]!.Value.Hash;
         var hashY = _imgPanels[1]!.Value.Hash;
-        TouchPanels(DateTime.Now);
-        DeleteImg(hashY);
+        var now = DateTime.Now;
+        // the counter of the left image moves on, otherwise the same pair would come again
+        MarkShown(GetImg(hashX), now);
+        TouchPanels(now);
+        DeleteImg(hashY, hashX);
     }
 
     public void Export(IProgress<string>? progress)

@@ -18,6 +18,21 @@ public class StoneGeneratorTests
     private const int W = SdxlOptions.DefaultWidth, H = SdxlOptions.DefaultHeight;
 
     [TestMethod]
+    public void StonePrompts_PartsOfAUnitDoNotOverlap()
+    {
+        CollectionAssert.AreEqual(Array.Empty<string>(), StonePrompts.Bases.Intersect(StonePrompts.SurfaceColors).ToArray());
+        CollectionAssert.AreEqual(Array.Empty<string>(), StonePrompts.Bases.Intersect(StonePrompts.SurfaceProperties).ToArray());
+        CollectionAssert.AreEqual(Array.Empty<string>(), StonePrompts.SurfaceColors.Intersect(StonePrompts.SurfaceProperties).ToArray());
+        Assert.HasCount(StonePrompts.Bases.Length, StonePrompts.Bases.Distinct());
+    }
+
+    [TestMethod]
+    public void StonePrompts_CoreEffectsAreEffects()
+    {
+        CollectionAssert.AreEqual(Array.Empty<string>(), StonePrompts.CoreEffects.Except(StonePrompts.Effects).ToArray());
+    }
+
+    [TestMethod]
     public void StonePrompts_AreRestoredFromTheCode()
     {
         var random = new Random(3);
@@ -32,14 +47,14 @@ public class StoneGeneratorTests
     {
         Assert.IsGreaterThan(200, StonePrompts.Bases.Distinct().Count());
         var rnd = new Random(1);
+        var tokenizer = ClipTokenizer.Load(Path.Combine(Models, "sdxl-lightning-onnx", "tokenizer"));
         var prompts = new List<string>(200);
         for (int i = 0; i < 200; i++) {
-            string p = StonePrompts.Random(rnd, out _, out string code);
-            Assert.IsTrue(code.Length % 4 == 0 && code.Length <= 28, $"unexpected code '{code}'");
+            string p = StonePrompts.Random(rnd, tokenizer.Fits, out _, out string code);
+            Assert.IsTrue(code.Length % 4 == 0 && code.Length <= 52, $"unexpected code '{code}'");
             prompts.Add(p);
         }
         Assert.IsGreaterThan(100, prompts.Distinct().Count());
-        var tokenizer = ClipTokenizer.Load(Path.Combine(Models, "sdxl-lightning-onnx", "tokenizer"));
         foreach (var p in prompts) {
             Assert.EndsWith(StonePrompts.Tail, p);
             Assert.IsTrue(tokenizer.Fits(p), $"prompt exceeded 77 CLIP tokens: {p}");

@@ -8,7 +8,7 @@ public static class AppConsts
     public const string MzxExtension = "mzx";
 
     public const int HashLength = 16;
-    public const int VectorSize = 1024;
+    public const int VectorSize = 1152;
 
     public const char CharEllipsis = '\u2026';
     public const char CharRecycled = '\u2716';

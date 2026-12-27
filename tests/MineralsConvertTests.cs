@@ -1,6 +1,4 @@
 using nadirgen;
-using nadirgen.palette;
-using System.Runtime.InteropServices;
 
 namespace tests;
 
@@ -43,9 +41,8 @@ public class MineralsConvertTests
 
         Assert.IsTrue(AppPicture.TryLoad(data, out var picture));
         using (picture) {
-            Assert.AreSequenceEqual(
-                MemoryMarshal.AsBytes(AppPalette.GetVector(picture).AsSpan()).ToArray(),
-                MemoryMarshal.AsBytes(minerals.GetVector(hash)).ToArray());
+            using var siglip = new AppSiglip(Path.Combine(TestData.RepoRoot(), "models"));
+            Assert.AreEqual(0f, AppSiglip.Distance(siglip.GetVector(picture), minerals.GetVector(hash)), 1e-4f);
         }
 
         messages.Items.Clear();

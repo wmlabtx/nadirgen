@@ -267,24 +267,21 @@ public sealed partial class MainWindow
 
             sb.Append(ix.MetaData);
 
-            var recycled = ix.Img.Recycled;
+            var recycled = ix.Img.Recycled.Length > 0;
             pLabels[index].Inlines.Clear();
-            if (recycled > 0) {
-                pLabels[index].Inlines.Add(new System.Windows.Documents.Run($"{new string(AppConsts.CharRecycled, recycled)} ") {
-                    Foreground = new System.Windows.Media.SolidColorBrush(
-                        recycled >= 3
-                            ? System.Windows.Media.Color.FromRgb(110, 0, 0)
-                            : System.Windows.Media.Color.FromRgb(210, 0, 0))
+            if (recycled) {
+                pLabels[index].Inlines.Add(new System.Windows.Documents.Run($"{AppConsts.CharRecycled} ") {
+                    Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(210, 0, 0))
                 });
             }
 
             pLabels[index].Inlines.Add(new System.Windows.Documents.Run(sb.ToString()));
 
-            var t = recycled > 0
-                ? (byte)(240 - 55 * recycled)
+            var t = recycled
+                ? (byte)185
                 : (byte)Math.Round(255.0 * (1.0 - Math.Min(ix.Img.Counter, 100) / 100.0));
             pLabels[index].Background = new System.Windows.Media.SolidColorBrush(
-                recycled > 0
+                recycled
                     ? System.Windows.Media.Color.FromRgb(255, t, t)
                     : System.Windows.Media.Color.FromRgb(t, 255, t));
 

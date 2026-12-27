@@ -7,4 +7,4 @@ public readonly record struct Img(
     FlipMode FlipMode,
     int Counter,
     string Tags,
-    int Recycled);
+    string Recycled);

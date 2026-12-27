@@ -1,6 +1,5 @@
 using Microsoft.Data.Sqlite;
 using nadirgen;
-using nadirgen.palette;
 using static tests.TestData;
 
 namespace tests;
@@ -15,9 +14,6 @@ public class MineralsTests
         public List<string> Messages { get; } = [];
         public void Report(string value) => Messages.Add(value);
     }
-
-    private static HashSet<string> Codes(string tags) =>
-        tags.Length == 0 ? [string.Empty] : Regex.Matches(tags, "[A-Z][a-z]?").Select(match => match.Value).ToHashSet();
 
     [TestMethod]
     public void Minerals_AllOperations()
@@ -121,24 +117,14 @@ public class MineralsTests
         for (int i = 0; i < 10; i++) {
             clock = clock.AddMinutes(1);
             var hash = minerals.GetX();
-            minerals.TakeTurn(hash, clock);
+            minerals.TakeTurn(hash, minerals.GetY(hash));
             var img = minerals.MarkShown(minerals.GetImg(hash), clock);
             shown.Add(img);
             Console.WriteLine($"shown {img.Hash} tags \"{img.Tags}\"");
         }
 
-        for (int i = 0; i < shown.Count; i++) {
-            Assert.AreEqual(i % 2 == 1, shown[i].Tags.Length > 0, $"show {i} breaks the alternation");
-        }
-
-        // the tags take turns in the order of their lastview: Ba, Br, H, Ba, Br
-        string[] turns = ["Ba", "Br", "H", "Ba", "Br"];
-        for (int i = 0; i < turns.Length; i++) {
-            Assert.Contains(turns[i], Codes(shown[i * 2 + 1].Tags));
-        }
-
-        Assert.HasCount(8, shown.Select(img => img.Hash).Distinct());
-        Assert.AreEqual((0, 2), minerals.CountUnviewed());
+        Assert.IsTrue(shown.Zip(shown.Skip(1)).All(pair => pair.First.Hash != pair.Second.Hash));
+        Assert.AreEqual(0, minerals.CountUnviewed().Item1);
 
         // Tag thumbnails
         var generated = new SyncProgress();
@@ -181,7 +167,7 @@ public class MineralsTests
             var vectorX = minerals.GetVector(hashX).ToArray();
             var neighbours = hashes
                 .Where(h => h != hashX)
-                .OrderBy(h => AppPalette.Distance(vectorX, minerals.GetVector(h)))
+                .OrderBy(h => AppSiglip.Distance(vectorX, minerals.GetVector(h)))
                 .ThenBy(h => h, StringComparer.Ordinal)
                 .ToArray();
             var counter = minerals.GetImg(hashX).Counter;
@@ -216,25 +202,26 @@ public class MineralsTests
 
         // Delete
         var victim = minerals.GetAllHashes().First();
+        var partner = minerals.GetY(victim);
         var victimPng = AppFile.GetFileName(victim, minerals_path, AppConsts.PngExtension);
         Assert.IsTrue(File.Exists(victimPng));
 
-        Assert.AreEqual(0, minerals.GetImg(victim).Recycled);
-        Assert.IsFalse(minerals.DeleteImg(victim));
-        Assert.AreEqual(1, minerals.GetImg(victim).Recycled);
+        Assert.AreEqual(string.Empty, minerals.GetImg(victim).Recycled);
+        Assert.IsFalse(minerals.DeleteImg(victim, partner));
+        Assert.AreEqual(partner, minerals.GetImg(victim).Recycled);
 
         Assert.IsTrue(minerals.ContainsImg(victim));
         Assert.IsTrue(File.Exists(victimPng));
         Assert.HasCount(10, minerals.GetAllHashes());
 
         minerals.ConfirmImg(victim);
-        Assert.AreEqual(0, minerals.GetImg(victim).Recycled);
-        Assert.IsFalse(minerals.DeleteImg(victim));
+        Assert.AreEqual(string.Empty, minerals.GetImg(victim).Recycled);
+        Assert.IsFalse(minerals.DeleteImg(victim, partner));
 
         Assert.IsTrue(minerals.ContainsImg(victim));
-        Assert.IsTrue(minerals.DeleteImg(victim));
+        Assert.IsTrue(minerals.DeleteImg(victim, partner));
 
-        Assert.ThrowsExactly<InvalidDataException>(() => minerals.DeleteImg(victim));
+        Assert.ThrowsExactly<InvalidDataException>(() => minerals.DeleteImg(victim, partner));
 
         using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = database_path, Pooling = false }.ToString())) {
             connection.Open();
